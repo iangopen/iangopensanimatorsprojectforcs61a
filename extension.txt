@@ -1,11 +1,12 @@
 I am going to make an extesions that adds on a 3D wireframe systems onto the currentp rogram, letting users draw, rotate, and animate the unusual mathematical surfaces on the 2D canvas.
-Create new builtins, torus(center, size, angle), and like mobius(..), hyperboloid(...), klein(...), pentominoe(), groombuk(...), etc.
-also make all 3 axises rotational, and add start/end timing
-each sufrace will be defined by a formula that maps two parameters to a 3D point, and the points are rotated by an angle, then projected to 2d with perspective
+Create new builtins torus, mobius, hyperboloid, klein, pentomino, and gomboc. They all take the same arguments, (center, size, angle, start, end), so they are interchangeable: center is a Point, size is the surface's outer radius, angle is in degrees, and start and end are times.
+the angle rotates each surface about two axes: it spins about its vertical axis like a turntable, and the view tips about the horizontal axis between 20 and 50 degrees above it as it spins, so a surface is never seen edge-on or flat.
+each sufrace will be defined by a formula that maps two parameters to a 3D point (the hyperboloid is drawn as rings plus its two families of straight rulings, and the pentomino is the edges of five cubes), and the points are rotated by an angle, then projected to 2d with perspective
 neighboring points will be connected into a wireframe of line paths, and then math will run on gleam built-ins.
 the shape_slider value controls the rotation angle, so dragging the slider spins every surface in real time. 
 each surface built-in also takes a start and end time. The wireframe lines are spread evenly across that window, so the surface appears to draw itself one line at a time, first the rings, then the cross-sections. 
-a detail argument sets how many grid lines are drawn
+each surface uses a fixed grid chosen to show its shape, a few hundred lines at most, so a scene with all of them stays far under the step and path limits.
+the klein bottle is the standard bottle-shaped immersion, whose neck passes through its side because a real klein bottle can't sit in 3D without crossing itself. the gomboc is a visual stand-in: a rounded body whose top and bottom narrow into two ridges at right angles, since a true Gömböc is only known numerically.
 because the built-ins return ordinary List(Path) values they combine with the rest of the language
 
 

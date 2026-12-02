@@ -56,7 +56,7 @@ fn builtins() -> Bindings {
     int_cmp("<=", fn(x, y) { x <= y }),
     int_cmp(">=", fn(x, y) { x >= y }),
     builtin("torus", 5, builtin_torus),
-    ..list.append(constructors(), list_builtins())
+    ..list.flatten([constructors(), list_builtins(), surface_builtins()])
   ])
 }
 
@@ -283,13 +283,43 @@ fn value_equal_lists(
 
 // ── 3D wireframe surfaces (extension.txt) ─────────────────────────────────────
 //
-// Each surface built-in takes its center Point, a size, a rotation angle in
-// degrees, and the start and end times of the window its wireframe draws in. The
-// 3D math is in surfaces.gleam; these turn its segments into ordinary Paths, so a
-// surface combines with the rest of the language like any other List(Path).
+// Every surface built-in takes the same arguments, so they are interchangeable:
+// its center Point, a size (its outer radius), a rotation angle in degrees, and
+// the start and end times of the window its wireframe draws in. The 3D math is in
+// surfaces.gleam; these turn its segments into ordinary Paths, so a surface
+// combines with the rest of the language like any other List(Path).
 
-// torus(center, size, angle, start, end): a torus whose large radius is size.
+// The surfaces after torus, each registered the same way.
+fn surface_builtins() -> List(#(String, Value)) {
+  [
+    surface("mobius", surfaces.mobius_segments),
+    surface("hyperboloid", surfaces.hyperboloid_segments),
+    surface("klein", surfaces.klein_segments),
+    surface("gomboc", surfaces.gomboc_segments),
+    surface("pentomino", surfaces.pentomino_segments),
+  ]
+}
+
+// torus(center, size, angle, start, end): a torus whose outer radius is size.
 fn builtin_torus(args: List(Value)) -> Result(Value, EvalError) {
+  run_surface("torus", surfaces.torus_segments, args)
+}
+
+// A surface built-in named name, whose wireframe segments(cx, cy, size, angle)
+// computes.
+fn surface(
+  name: String,
+  segments: fn(Int, Int, Int, Int) -> List(surfaces.Segment),
+) -> #(String, Value) {
+  builtin(name, 5, fn(args) { run_surface(name, segments, args) })
+}
+
+// Check a surface built-in's arguments and draw its wireframe.
+fn run_surface(
+  name: String,
+  segments: fn(Int, Int, Int, Int) -> List(surfaces.Segment),
+  args: List(Value),
+) -> Result(Value, EvalError) {
   case args {
     [
       VData("Point", [VInt(cx), VInt(cy)]),
@@ -297,10 +327,8 @@ fn builtin_torus(args: List(Value)) -> Result(Value, EvalError) {
       VInt(angle),
       VInt(start),
       VInt(end),
-    ] ->
-      Ok(timed_paths(surfaces.torus_segments(cx, cy, size, angle), start, end))
-    _ ->
-      expects("torus", "a Point and four ints: center, size, angle, start, end")
+    ] -> Ok(timed_paths(segments(cx, cy, size, angle), start, end))
+    _ -> expects(name, "a Point and four ints: center, size, angle, start, end")
   }
 }
 
