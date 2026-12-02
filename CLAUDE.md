@@ -21,7 +21,9 @@ straight down.
 
 - `src/surfaces.gleam` holds the float 3D math. Each surface produces model-space 3D edges.
   Most come from a parametric `Grid` (through `grid_edges`, whose `Seam` handles twisted
-  wraps), while the hyperboloid and pentomino list their edges directly. Then `place`
+  wraps), while the hyperboloid and pentomino list their edges directly. The gomboc uses
+  `zigzag_edges` instead, which reverses every other cross-section, so its pole-to-pole
+  meridians are drawn as one unbroken path. Then `place`
   centres them, scales them so `size` is the outer radius, rotates them by spin and
   then tilt (`rotate`), and perspective-projects them (`project`). A new surface needs only its own model edges.
   `src/surfaces_ffi.mjs` supplies `sin`/`cos`, which gleam/float lacks.
@@ -41,6 +43,11 @@ straight down.
 Last updated 2026-12-01.
 
 Working and verified:
+- Gomboc draw-in (fixed the stutter):
+  - Cause: its 16 meridians all ran from the top pole to the bottom one. Before each one, the pen leapt the body's full height back to the top: 16 leaps over 150 px, the longest 341 px at slider 10 (447 at slider 0). Every leap the torus makes is under 150 px.
+  - Ruled out: segments under 2 px (none), duplicate segments (none), gaps or overlaps in the times (none: 368 lines evenly spread over 0..40 by index, like the torus), and frame rate. On a hard-refreshed page both run at 60 fps with no dropped frames.
+  - Fix: `zigzag_edges` draws the meridians alternately up and down. Now the longest leap is 93 px and there are 11 lifts, all between rings. The gomboc keeps the same 368 lines, the same set of segments, and the same time slots. At 0.25× in the browser the meridians fan out as one continuous zigzag.
+  - Every other example's output is byte-identical. Dragging, the slider, and double-click reset still work on the gomboc.
 - Drag camera:
   - Dragging on the canvas orbits every surface at 0.5° per pixel. Horizontal drags turn it about the screen's vertical axis, and vertical drags about its horizontal axis. Double-click resets the camera to 0, 0.
   - Mouse, touch and pen all use Pointer Events. The canvas has `touch-action: none`, so a touch drag doesn't scroll the page.
@@ -69,6 +76,8 @@ Still open:
 - Browsers that saved an example under the old 5-argument signature keep their saved code, because saved code always wins. Those examples now show the argument-count error until they are edited. The dev browser's copies were updated (only exact, unedited old defaults were replaced), but other browsers and a deployed site's visitors are not migrated.
 - The gomboc is a visual stand-in, not a true mono-monostatic body. The pentomino is fixed to the F shape. extension.txt originally said "groombuk" and "pentominoe()"; these were read as Gömböc and pentomino.
 - There is no `detail` argument (grid density is fixed per surface), and no roll about the viewing axis.
+- Path times are integers in tenths of a second, so every surface draws in as bursts at 10 Hz. Each tenth, about 8 lines appear at once and one more slides in. This is shared by all six surfaces and was left alone.
+- At slider 10 the mobius, hyperboloid and pentomino also lift the pen more than 150 px (between neighbouring rungs, rulings or cube edges). They weren't reported as stuttering, so their order is unchanged. If one ever is, check its pen lifts first: see the gomboc entry above.
 - Drag camera:
   - Touch drag and double-tap to reset have not been tried on a real touch device. Double-tap depends on the browser sending `dblclick` for a touch.
   - The camera is not saved across reloads, and pitch is not clamped, so a surface can be turned upside down.
