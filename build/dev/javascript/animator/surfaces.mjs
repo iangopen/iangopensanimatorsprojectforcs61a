@@ -104,7 +104,7 @@ export const Grid$Grid$3 = (value) => value.v_closed;
 export const Grid$Grid$point = (value) => value.point;
 export const Grid$Grid$4 = (value) => value.point;
 
-const camera_distance = 4.0;
+export const camera_distance = 4.0;
 
 const pi = 3.141592653589793;
 
@@ -234,6 +234,57 @@ function scale(a, k) {
   return new Vec3(a.x * k, a.y * k, a.z * k);
 }
 
+/**
+ * Like place_strips, but around a fixed model-space middle and radius rather
+ * than the strips' own bounding box: middle lands on (cx, cy), and a point
+ * radius from middle lands size away. A figure whose points move from call to
+ * call (the tesseract turning in 4D) uses this so it doesn't rescale itself,
+ * and one that must line up with the camera exactly (the Penrose triangle) uses
+ * it to know where the camera sits in model space: on the -z axis through
+ * middle, camera_distance * radius from it.
+ */
+export function place_strips_about(
+  strips,
+  middle,
+  radius,
+  cx,
+  cy,
+  size,
+  spin,
+  tilt
+) {
+  let $ = (size <= 0) || (radius <= 0.0);
+  if ($) {
+    return $List$Empty$const;
+  } else {
+    let extent = $int.to_float(size);
+    let k = divideFloat(extent, radius);
+    let $1 = $camera.angles();
+    let yaw = $1[0];
+    let pitch = $1[1];
+    let at = (p) => {
+      let _pipe = scale(sub(p, middle), k);
+      let _pipe$1 = rotate(_pipe, $int.to_float(spin), $int.to_float(tilt));
+      let _pipe$2 = orbit(_pipe$1, yaw, pitch);
+      return project(_pipe$2, extent, cx, cy);
+    };
+    return $list.filter_map(
+      strips,
+      (strip) => {
+        let $2 = distinct_runs($list.map(strip, at));
+        if ($2 instanceof $Empty) {
+          return new Error(undefined);
+        } else if ($2.tail instanceof $Empty) {
+          return new Error(undefined);
+        } else {
+          let placed = $2;
+          return new Ok(new Stroke(placed, k * strip_length(strip)));
+        }
+      },
+    );
+  }
+}
+
 function add(a, b) {
   return new Vec3(a.x + b.x, a.y + b.y, a.z + b.z);
 }
@@ -275,36 +326,7 @@ export function place_strips(strips, cx, cy, size, spin, tilt) {
       0.0,
       (r, p) => { return $float.max(r, length(sub(p, middle))); },
     );
-    let $1 = radius === 0.0;
-    if ($1) {
-      return $List$Empty$const;
-    } else {
-      let extent = $int.to_float(size);
-      let k = divideFloat(extent, radius);
-      let $2 = $camera.angles();
-      let yaw = $2[0];
-      let pitch = $2[1];
-      let at = (p) => {
-        let _pipe = scale(sub(p, middle), k);
-        let _pipe$1 = rotate(_pipe, $int.to_float(spin), $int.to_float(tilt));
-        let _pipe$2 = orbit(_pipe$1, yaw, pitch);
-        return project(_pipe$2, extent, cx, cy);
-      };
-      return $list.filter_map(
-        strips,
-        (strip) => {
-          let $3 = distinct_runs($list.map(strip, at));
-          if ($3 instanceof $Empty) {
-            return new Error(undefined);
-          } else if ($3.tail instanceof $Empty) {
-            return new Error(undefined);
-          } else {
-            let placed = $3;
-            return new Ok(new Stroke(placed, k * strip_length(strip)));
-          }
-        },
-      );
-    }
+    return place_strips_about(strips, middle, radius, cx, cy, size, spin, tilt);
   }
 }
 

@@ -8,9 +8,11 @@ import * as $errors from "./errors.mjs";
 import { TypeError } from "./errors.mjs";
 import * as $evaluator from "./evaluator.mjs";
 import { Builtin, VBool, VData, VFunc, VInt, VList, apply } from "./evaluator.mjs";
+import * as $figures from "./figures.mjs";
 import {
   Ok,
   Error,
+  toList,
   Empty as $Empty,
   List$Empty$const as $List$Empty$const,
   prepend as listPrepend,
@@ -22,10 +24,35 @@ import * as $limits from "./limits.mjs";
 import * as $mutable_dict from "./mutable_dict.mjs";
 import * as $surfaces from "./surfaces.mjs";
 
-function timed_paths(segments, start, end) {
-  let n = $list.length(segments);
-  $limits.charge(n);
-  let time = (i) => { return start + (divideInt((end - start) * i, n)); };
+function timed_strokes(strokes, start, end) {
+  $limits.charge(
+    $list.fold(
+      strokes,
+      0,
+      (n, stroke) => { return n + $list.length(stroke.points); },
+    ),
+  );
+  let total = $list.fold(
+    strokes,
+    0.0,
+    (t, stroke) => { return t + stroke.length; },
+  );
+  let span = end - start;
+  let time = (before) => {
+    let $ = total > 0.0;
+    let $1 = before >= total;
+    if ($) {
+      if ($1) {
+        return end;
+      } else {
+        return start + $float.truncate(
+          divideFloat(($int.to_float(span) * before), total),
+        );
+      }
+    } else {
+      return start;
+    }
+  };
   let point = (p) => {
     return new VData(
       "Point",
@@ -35,31 +62,60 @@ function timed_paths(segments, start, end) {
       ),
     );
   };
-  return new VList(
-    $list.index_map(
-      segments,
-      (segment, i) => {
-        let a = segment[0];
-        let b = segment[1];
-        return new VData(
+  let $ = $list.map_fold(
+    strokes,
+    0.0,
+    (before, stroke) => {
+      let after = before + stroke.length;
+      let _block;
+      let $2 = time(before);
+      let $3 = time(after);
+      {
+        let from = $2;
+        let to = $3;
+        if (((span > 0) && (to <= from)) && (from < end)) {
+          _block = [from, from + 1];
+        } else {
+          let from$1 = $2;
+          let to$1 = $3;
+          if ((span > 0) && (to$1 <= from$1)) {
+            _block = [end - 1, end];
+          } else {
+            let from$2 = $2;
+            let to$2 = $3;
+            _block = [from$2, to$2];
+          }
+        }
+      }
+      let $1 = _block;
+      let from = $1[0];
+      let to = $1[1];
+      return [
+        after,
+        new VData(
           "Path",
           listPrepend(
             new VData(
-              "Line",
-              listPrepend(point(a), listPrepend(point(b), $List$Empty$const)),
+              "Polyline",
+              listPrepend(
+                new VList($list.map(stroke.points, point)),
+                $List$Empty$const,
+              ),
             ),
             listPrepend(
-              new VInt(time(i)),
+              new VInt(from),
               listPrepend(
-                new VInt(time(i + 1)),
+                new VInt(to),
                 listPrepend(new VInt(2), $List$Empty$const),
               ),
             ),
           ),
-        );
-      },
-    ),
+        ),
+      ];
+    },
   );
+  let paths = $[1];
+  return new VList(paths);
 }
 
 function expects(name, what) {
@@ -216,122 +272,6 @@ function with_surface_args(name, args, draw) {
   }
 }
 
-function run_surface(name, segments, args) {
-  return with_surface_args(
-    name,
-    args,
-    (cx, cy, size, spin, tilt, start, end) => {
-      return timed_paths(segments(cx, cy, size, spin, tilt), start, end);
-    },
-  );
-}
-
-function builtin(name, num_args, run) {
-  return [name, new VFunc(new Builtin(name, num_args, run))];
-}
-
-function surface(name, segments) {
-  return builtin(
-    name,
-    6,
-    (args) => { return run_surface(name, segments, args); },
-  );
-}
-
-function timed_strokes(strokes, start, end) {
-  $limits.charge(
-    $list.fold(
-      strokes,
-      0,
-      (n, stroke) => { return n + $list.length(stroke.points); },
-    ),
-  );
-  let total = $list.fold(
-    strokes,
-    0.0,
-    (t, stroke) => { return t + stroke.length; },
-  );
-  let span = end - start;
-  let time = (before) => {
-    let $ = total > 0.0;
-    let $1 = before >= total;
-    if ($) {
-      if ($1) {
-        return end;
-      } else {
-        return start + $float.truncate(
-          divideFloat(($int.to_float(span) * before), total),
-        );
-      }
-    } else {
-      return start;
-    }
-  };
-  let point = (p) => {
-    return new VData(
-      "Point",
-      listPrepend(
-        new VInt(p[0]),
-        listPrepend(new VInt(p[1]), $List$Empty$const),
-      ),
-    );
-  };
-  let $ = $list.map_fold(
-    strokes,
-    0.0,
-    (before, stroke) => {
-      let after = before + stroke.length;
-      let _block;
-      let $2 = time(before);
-      let $3 = time(after);
-      {
-        let from = $2;
-        let to = $3;
-        if (((span > 0) && (to <= from)) && (from < end)) {
-          _block = [from, from + 1];
-        } else {
-          let from$1 = $2;
-          let to$1 = $3;
-          if ((span > 0) && (to$1 <= from$1)) {
-            _block = [end - 1, end];
-          } else {
-            let from$2 = $2;
-            let to$2 = $3;
-            _block = [from$2, to$2];
-          }
-        }
-      }
-      let $1 = _block;
-      let from = $1[0];
-      let to = $1[1];
-      return [
-        after,
-        new VData(
-          "Path",
-          listPrepend(
-            new VData(
-              "Polyline",
-              listPrepend(
-                new VList($list.map(stroke.points, point)),
-                $List$Empty$const,
-              ),
-            ),
-            listPrepend(
-              new VInt(from),
-              listPrepend(
-                new VInt(to),
-                listPrepend(new VInt(2), $List$Empty$const),
-              ),
-            ),
-          ),
-        ),
-      ];
-    },
-  );
-  let paths = $[1];
-  return new VList(paths);
-}
-
 function run_strokes(name, strokes, args) {
   return with_surface_args(
     name,
@@ -342,6 +282,10 @@ function run_strokes(name, strokes, args) {
   );
 }
 
+function builtin(name, num_args, run) {
+  return [name, new VFunc(new Builtin(name, num_args, run))];
+}
+
 function stroked(name, strokes) {
   return builtin(
     name,
@@ -350,23 +294,78 @@ function stroked(name, strokes) {
   );
 }
 
-function surface_builtins() {
-  return listPrepend(
-    stroked("mobius", $surfaces.mobius_strokes),
-    listPrepend(
-      stroked("hyperboloid", $surfaces.hyperboloid_strokes),
+function timed_paths(segments, start, end) {
+  let n = $list.length(segments);
+  $limits.charge(n);
+  let time = (i) => { return start + (divideInt((end - start) * i, n)); };
+  let point = (p) => {
+    return new VData(
+      "Point",
       listPrepend(
-        stroked("klein", $surfaces.klein_strokes),
-        listPrepend(
-          stroked("gomboc", $surfaces.gomboc_strokes),
-          listPrepend(
-            surface("pentomino", $surfaces.pentomino_segments),
-            $List$Empty$const,
-          ),
-        ),
+        new VInt(p[0]),
+        listPrepend(new VInt(p[1]), $List$Empty$const),
       ),
+    );
+  };
+  return new VList(
+    $list.index_map(
+      segments,
+      (segment, i) => {
+        let a = segment[0];
+        let b = segment[1];
+        return new VData(
+          "Path",
+          listPrepend(
+            new VData(
+              "Line",
+              listPrepend(point(a), listPrepend(point(b), $List$Empty$const)),
+            ),
+            listPrepend(
+              new VInt(time(i)),
+              listPrepend(
+                new VInt(time(i + 1)),
+                listPrepend(new VInt(2), $List$Empty$const),
+              ),
+            ),
+          ),
+        );
+      },
     ),
   );
+}
+
+function run_surface(name, segments, args) {
+  return with_surface_args(
+    name,
+    args,
+    (cx, cy, size, spin, tilt, start, end) => {
+      return timed_paths(segments(cx, cy, size, spin, tilt), start, end);
+    },
+  );
+}
+
+function surface(name, segments) {
+  return builtin(
+    name,
+    6,
+    (args) => { return run_surface(name, segments, args); },
+  );
+}
+
+function surface_builtins() {
+  return toList([
+    stroked("mobius", $surfaces.mobius_strokes),
+    stroked("hyperboloid", $surfaces.hyperboloid_strokes),
+    stroked("klein", $surfaces.klein_strokes),
+    stroked("gomboc", $surfaces.gomboc_strokes),
+    surface("pentomino", $surfaces.pentomino_segments),
+    stroked("babel", $figures.babel_strokes),
+    stroked("liberty", $figures.liberty_strokes),
+    stroked("tesseract", $figures.tesseract_strokes),
+    stroked("dna", $figures.dna_strokes),
+    stroked("penrose", $figures.penrose_strokes),
+    stroked("moai", $figures.moai_strokes),
+  ]);
 }
 
 function list_builtins() {

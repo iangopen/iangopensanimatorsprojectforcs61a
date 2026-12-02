@@ -13,6 +13,7 @@ import evaluator.{
   type Bindings, type GlobalFrame, type Value, Builtin, VBool, VData, VFunc,
   VInt, VList, apply,
 }
+import figures
 import gleam/dict
 import gleam/float
 import gleam/int
@@ -299,6 +300,14 @@ fn surface_builtins() -> List(#(String, Value)) {
     stroked("klein", surfaces.klein_strokes),
     stroked("gomboc", surfaces.gomboc_strokes),
     surface("pentomino", surfaces.pentomino_segments),
+    // The modeled figures (figures.gleam) take the same arguments and draw
+    // the same way.
+    stroked("babel", figures.babel_strokes),
+    stroked("liberty", figures.liberty_strokes),
+    stroked("tesseract", figures.tesseract_strokes),
+    stroked("dna", figures.dna_strokes),
+    stroked("penrose", figures.penrose_strokes),
+    stroked("moai", figures.moai_strokes),
   ]
 }
 

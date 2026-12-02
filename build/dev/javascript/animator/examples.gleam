@@ -147,4 +147,55 @@ fn branch(p: Point, d: Point, level: Int, depth: Int) -> List(Path) {
 }
 ",
   ),
+  #(
+    "babel",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let spin = shape_slider * 4
+  babel(Point(0, 0), 380, spin, 20, 0, 40)
+}
+",
+  ),
+  #(
+    "liberty",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let spin = shape_slider * 4
+  liberty(Point(0, 0), 420, spin, 5, 0, 40)
+}
+",
+  ),
+  #(
+    "tesseract",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  // spin turns the hypercube in 4D; slide to turn it inside out.
+  let spin = shape_slider * 4
+  tesseract(Point(0, 0), 380, spin, 25, 0, 40)
+}
+",
+  ),
+  #(
+    "dna",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let spin = shape_slider * 4
+  dna(Point(0, 0), 420, spin, 15, 0, 40)
+}
+",
+  ),
+  #(
+    "penrose",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  // At the slider's starting value (10) the view is spin 0, tilt 0, where
+  // the impossible triangle closes. Slide either way to pull it apart.
+  let spin = { shape_slider - 10 } * 3
+  penrose(Point(0, 0), 380, spin, 0, 0, 40)
+}
+",
+  ),
+  #(
+    "moai",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let spin = shape_slider * 4
+  moai(Point(0, 0), 400, spin, 10, 0, 40)
+}
+",
+  ),
 ]

@@ -86,7 +86,7 @@ const tau = 6.283185307179586
 
 // How far the camera sits from the surface's center, as a multiple of size (the
 // surface's outer radius). Larger is flatter.
-const camera_distance = 4.0
+pub const camera_distance = 4.0
 
 @external(javascript, "./surfaces_ffi.mjs", "sin")
 fn sin(x: Float) -> Float
@@ -119,27 +119,46 @@ pub fn place_strips(
       let middle = scale(add(low, high), 0.5)
       let radius =
         list.fold(points, 0.0, fn(r, p) { float.max(r, length(sub(p, middle))) })
-      case radius == 0.0 {
-        True -> []
-        False -> {
-          let extent = int.to_float(size)
-          let k = extent /. radius
-          let #(yaw, pitch) = camera.angles()
-          let at = fn(p) {
-            scale(sub(p, middle), k)
-            |> rotate(int.to_float(spin), int.to_float(tilt))
-            |> orbit(yaw, pitch)
-            |> project(extent, cx, cy)
-          }
-          list.filter_map(strips, fn(strip) {
-            case distinct_runs(list.map(strip, at)) {
-              [_, _, ..] as placed ->
-                Ok(Stroke(placed, k *. strip_length(strip)))
-              _ -> Error(Nil)
-            }
-          })
-        }
+      place_strips_about(strips, middle, radius, cx, cy, size, spin, tilt)
+    }
+  }
+}
+
+/// Like place_strips, but around a fixed model-space middle and radius rather
+/// than the strips' own bounding box: middle lands on (cx, cy), and a point
+/// radius from middle lands size away. A figure whose points move from call to
+/// call (the tesseract turning in 4D) uses this so it doesn't rescale itself,
+/// and one that must line up with the camera exactly (the Penrose triangle) uses
+/// it to know where the camera sits in model space: on the -z axis through
+/// middle, camera_distance * radius from it.
+pub fn place_strips_about(
+  strips: List(Strip),
+  middle: Vec3,
+  radius: Float,
+  cx: Int,
+  cy: Int,
+  size: Int,
+  spin: Int,
+  tilt: Int,
+) -> List(Stroke) {
+  case size <= 0 || radius <=. 0.0 {
+    True -> []
+    False -> {
+      let extent = int.to_float(size)
+      let k = extent /. radius
+      let #(yaw, pitch) = camera.angles()
+      let at = fn(p) {
+        scale(sub(p, middle), k)
+        |> rotate(int.to_float(spin), int.to_float(tilt))
+        |> orbit(yaw, pitch)
+        |> project(extent, cx, cy)
       }
+      list.filter_map(strips, fn(strip) {
+        case distinct_runs(list.map(strip, at)) {
+          [_, _, ..] as placed -> Ok(Stroke(placed, k *. strip_length(strip)))
+          _ -> Error(Nil)
+        }
+      })
     }
   }
 }
