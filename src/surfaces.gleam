@@ -184,29 +184,54 @@ pub fn project(p: Vec3, extent: Float, cx: Int, cy: Int) -> Point2 {
 /// The rings joined by a twisted seam are drawn one after the other. For a Möbius
 /// strip this draws its single edge as one unbroken loop.
 pub fn grid_edges(grid: Grid) -> List(Edge) {
-  let Grid(nu, nv, u_seam, v_closed, point) = grid
-  let rings =
-    list.flat_map(ring_order(nv, u_seam), fn(j) {
-      list.filter_map(steps(nu), fn(i) {
-        case i < nu - 1, u_seam {
-          True, _ -> Ok(#(point(i, j), point(i + 1, j)))
-          False, Open -> Error(Nil)
-          False, Closed -> Ok(#(point(i, j), point(0, j)))
-          False, Twisted(across) -> Ok(#(point(i, j), point(0, across(j))))
-        }
-      })
+  list.append(ring_edges(grid), list.flatten(cross_sections(grid)))
+}
+
+/// Like grid_edges, but every other cross-section is drawn backward: cross-section
+/// 0 runs from its last step to its first, cross-section 1 from first to last,
+/// and so on. This is for a grid whose cross-sections all start at one point and
+/// end at another, like a sphere's meridians running pole to pole. Drawn this way
+/// the meridians form one unbroken zigzag, with no leap back to the first pole
+/// before each one. The first one starts at the pole beside where the last ring
+/// ends.
+pub fn zigzag_edges(grid: Grid) -> List(Edge) {
+  let zigzag =
+    list.index_map(cross_sections(grid), fn(section, i) {
+      case i % 2 {
+        0 -> list.reverse(list.map(section, fn(edge) { #(edge.1, edge.0) }))
+        _ -> section
+      }
     })
-  let cross_sections =
-    list.flat_map(steps(nu), fn(i) {
-      list.filter_map(steps(nv), fn(j) {
-        case j < nv - 1, v_closed {
-          True, _ -> Ok(#(point(i, j), point(i, j + 1)))
-          False, True -> Ok(#(point(i, j), point(i, 0)))
-          False, False -> Error(Nil)
-        }
-      })
+  list.append(ring_edges(grid), list.flatten(zigzag))
+}
+
+// Every ring's edges, in ring_order.
+fn ring_edges(grid: Grid) -> List(Edge) {
+  let Grid(nu, nv, u_seam, _, point) = grid
+  list.flat_map(ring_order(nv, u_seam), fn(j) {
+    list.filter_map(steps(nu), fn(i) {
+      case i < nu - 1, u_seam {
+        True, _ -> Ok(#(point(i, j), point(i + 1, j)))
+        False, Open -> Error(Nil)
+        False, Closed -> Ok(#(point(i, j), point(0, j)))
+        False, Twisted(across) -> Ok(#(point(i, j), point(0, across(j))))
+      }
     })
-  list.append(rings, cross_sections)
+  })
+}
+
+// Each cross-section's edges, from step 0 of v to its last step.
+fn cross_sections(grid: Grid) -> List(List(Edge)) {
+  let Grid(nu, nv, _, v_closed, point) = grid
+  list.map(steps(nu), fn(i) {
+    list.filter_map(steps(nv), fn(j) {
+      case j < nv - 1, v_closed {
+        True, _ -> Ok(#(point(i, j), point(i, j + 1)))
+        False, True -> Ok(#(point(i, j), point(i, 0)))
+        False, False -> Error(Nil)
+      }
+    })
+  })
 }
 
 // The order rings are drawn in: 0, 1, 2, ..., except that a twisted seam's
@@ -432,7 +457,10 @@ fn klein_bottle(u: Float, v: Float) -> #(Float, Float, Float) {
 /// It is a sphere whose upper half narrows into a ridge running along x and whose
 /// lower half narrows into a ridge running along z, so the two ridges cross at
 /// right angles like the Gömböc's. 11 rings of 16 lines (the poles' rings vanish),
-/// then 16 meridians of 12 lines: 368 lines.
+/// then 16 meridians of 12 lines: 368 lines. The meridians all run between the
+/// same two poles, so they are drawn alternately up and down (zigzag_edges). If
+/// they all ran top to bottom, the pen would leap the body's full height back to
+/// the top before each one, and the draw-in would stutter.
 pub fn gomboc_segments(
   cx: Int,
   cy: Int,
@@ -454,7 +482,7 @@ pub fn gomboc_segments(
     }
     Vec3(r *. cos(phi) *. fx, 0.85 *. h, r *. sin(phi) *. fz)
   })
-  |> grid_edges
+  |> zigzag_edges
   |> place(cx, cy, size, spin, tilt)
 }
 
