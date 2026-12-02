@@ -741,7 +741,7 @@ fn arch(bottom: Vec3, across: Vec3, r: Float, tall: Float) -> Strip {
 /// the rump, the high shoulder hump that grizzlies have, the heavy head slung
 /// below the hump with its tapering muzzle and nose, the rounded ears, and the
 /// small tail. Each leg has four side lines, so it shows its thickness from the
-/// side as well as the front. 67 strokes.
+/// side as well as the front. 68 strokes.
 pub fn grizzly_strokes(
   cx: Int,
   cy: Int,

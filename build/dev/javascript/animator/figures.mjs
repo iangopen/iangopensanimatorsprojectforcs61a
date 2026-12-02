@@ -1249,7 +1249,7 @@ export function campanile_strokes(cx, cy, size, spin, tilt) {
  * the rump, the high shoulder hump that grizzlies have, the heavy head slung
  * below the hump with its tapering muzzle and nose, the rounded ears, and the
  * small tail. Each leg has four side lines, so it shows its thickness from the
- * side as well as the front. 67 strokes.
+ * side as well as the front. 68 strokes.
  */
 export function grizzly_strokes(cx, cy, size, spin, tilt) {
   let leg = (x, z, top) => {
