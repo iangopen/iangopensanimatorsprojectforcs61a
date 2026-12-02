@@ -1,1 +1,18 @@
-Describe your extension(s) here before implementing them.
+I am going to make an extesions that adds on a 3D wireframe systems onto the currentp rogram, letting users draw, rotate, and animate the unusual mathematical surfaces on the 2D canvas.
+Create new builtins, torus(center, size, angle), and like mobius(..), hyperboloid(...), klein(...), pentominoe(), groombuk(...), etc.
+also make all 3 axises rotational, and add start/end timing
+each sufrace will be defined by a formula that maps two parameters to a 3D point, and the points are rotated by an angle, then projected to 2d with perspective
+neighboring points will be connected into a wireframe of line paths, and then math will run on gleam built-ins.
+the shape_slider value controls the rotation angle, so dragging the slider spins every surface in real time. 
+each surface built-in also takes a start and end time. The wireframe lines are spread evenly across that window, so the surface appears to draw itself one line at a time, first the rings, then the cross-sections. 
+a detail argument sets how many grid lines are drawn
+because the built-ins return ordinary List(Path) values they combine with the rest of the language
+
+
+sample draw function:
+fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  let ring = torus(Point(-150, 0), 90, angle, 0, 20)
+  let strip = mobius(Point(150, 0), 100, angle, 10, 30)
+  list.append(ring, strip)
+}
