@@ -55,7 +55,7 @@ fn builtins() -> Bindings {
     int_cmp(">", fn(x, y) { x > y }),
     int_cmp("<=", fn(x, y) { x <= y }),
     int_cmp(">=", fn(x, y) { x >= y }),
-    builtin("torus", 5, builtin_torus),
+    builtin("torus", 6, builtin_torus),
     ..list.flatten([constructors(), list_builtins(), surface_builtins()])
   ])
 }
@@ -284,8 +284,9 @@ fn value_equal_lists(
 // ── 3D wireframe surfaces (extension.txt) ─────────────────────────────────────
 //
 // Every surface built-in takes the same arguments, so they are interchangeable:
-// its center Point, a size (its outer radius), a rotation angle in degrees, and
-// the start and end times of the window its wireframe draws in. The 3D math is in
+// its center Point, a size (its outer radius), a spin about the vertical axis and
+// a tilt toward the viewer (both in degrees), and the start and end times of the
+// window its wireframe draws in. The 3D math is in
 // surfaces.gleam; these turn its segments into ordinary Paths, so a surface
 // combines with the rest of the language like any other List(Path).
 
@@ -300,35 +301,41 @@ fn surface_builtins() -> List(#(String, Value)) {
   ]
 }
 
-// torus(center, size, angle, start, end): a torus whose outer radius is size.
+// torus(center, size, spin, tilt, start, end): a torus whose outer radius is
+// size.
 fn builtin_torus(args: List(Value)) -> Result(Value, EvalError) {
   run_surface("torus", surfaces.torus_segments, args)
 }
 
-// A surface built-in named name, whose wireframe segments(cx, cy, size, angle)
-// computes.
+// A surface built-in named name, whose wireframe
+// segments(cx, cy, size, spin, tilt) computes.
 fn surface(
   name: String,
-  segments: fn(Int, Int, Int, Int) -> List(surfaces.Segment),
+  segments: fn(Int, Int, Int, Int, Int) -> List(surfaces.Segment),
 ) -> #(String, Value) {
-  builtin(name, 5, fn(args) { run_surface(name, segments, args) })
+  builtin(name, 6, fn(args) { run_surface(name, segments, args) })
 }
 
 // Check a surface built-in's arguments and draw its wireframe.
 fn run_surface(
   name: String,
-  segments: fn(Int, Int, Int, Int) -> List(surfaces.Segment),
+  segments: fn(Int, Int, Int, Int, Int) -> List(surfaces.Segment),
   args: List(Value),
 ) -> Result(Value, EvalError) {
   case args {
     [
       VData("Point", [VInt(cx), VInt(cy)]),
       VInt(size),
-      VInt(angle),
+      VInt(spin),
+      VInt(tilt),
       VInt(start),
       VInt(end),
-    ] -> Ok(timed_paths(segments(cx, cy, size, angle), start, end))
-    _ -> expects(name, "a Point and four ints: center, size, angle, start, end")
+    ] -> Ok(timed_paths(segments(cx, cy, size, spin, tilt), start, end))
+    _ ->
+      expects(
+        name,
+        "a Point and five ints: center, size, spin, tilt, start, end",
+      )
   }
 }
 

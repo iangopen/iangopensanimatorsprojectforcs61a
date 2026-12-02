@@ -19,13 +19,218 @@ import {
 } from "./gleam.mjs";
 import * as $limits from "./limits.mjs";
 import * as $mutable_dict from "./mutable_dict.mjs";
+import * as $surfaces from "./surfaces.mjs";
 
 function expects(name, what) {
   return new Error(new TypeError((name + " expects ") + what));
 }
 
+function timed_paths(segments, start, end) {
+  let n = $list.length(segments);
+  $limits.charge(n);
+  let time = (i) => { return start + (divideInt((end - start) * i, n)); };
+  let point = (p) => {
+    return new VData(
+      "Point",
+      listPrepend(
+        new VInt(p[0]),
+        listPrepend(new VInt(p[1]), $List$Empty$const),
+      ),
+    );
+  };
+  return new VList(
+    $list.index_map(
+      segments,
+      (segment, i) => {
+        let a = segment[0];
+        let b = segment[1];
+        return new VData(
+          "Path",
+          listPrepend(
+            new VData(
+              "Line",
+              listPrepend(point(a), listPrepend(point(b), $List$Empty$const)),
+            ),
+            listPrepend(
+              new VInt(time(i)),
+              listPrepend(
+                new VInt(time(i + 1)),
+                listPrepend(new VInt(2), $List$Empty$const),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+function run_surface(name, segments, args) {
+  if (args instanceof $Empty) {
+    return expects(
+      name,
+      "a Point and four ints: center, size, angle, start, end",
+    );
+  } else {
+    let $ = args.tail;
+    if ($ instanceof $Empty) {
+      return expects(
+        name,
+        "a Point and four ints: center, size, angle, start, end",
+      );
+    } else {
+      let $1 = $.tail;
+      if ($1 instanceof $Empty) {
+        return expects(
+          name,
+          "a Point and four ints: center, size, angle, start, end",
+        );
+      } else {
+        let $2 = $1.tail;
+        if ($2 instanceof $Empty) {
+          return expects(
+            name,
+            "a Point and four ints: center, size, angle, start, end",
+          );
+        } else {
+          let $3 = $2.tail;
+          if ($3 instanceof $Empty) {
+            return expects(
+              name,
+              "a Point and four ints: center, size, angle, start, end",
+            );
+          } else if ($3.tail instanceof $Empty) {
+            let $4 = args.head;
+            if ($4 instanceof VData) {
+              let $5 = $4.fields;
+              if ($5 instanceof $Empty) {
+                return expects(
+                  name,
+                  "a Point and four ints: center, size, angle, start, end",
+                );
+              } else {
+                let $6 = $5.tail;
+                if ($6 instanceof $Empty) {
+                  return expects(
+                    name,
+                    "a Point and four ints: center, size, angle, start, end",
+                  );
+                } else if ($6.tail instanceof $Empty) {
+                  let $7 = $.head;
+                  if ($7 instanceof VInt) {
+                    let $8 = $1.head;
+                    if ($8 instanceof VInt) {
+                      let $9 = $2.head;
+                      if ($9 instanceof VInt) {
+                        let $10 = $3.head;
+                        if ($10 instanceof VInt) {
+                          let $11 = $5.head;
+                          if ($11 instanceof VInt) {
+                            let $12 = $6.head;
+                            if ($12 instanceof VInt && $4.tag === "Point") {
+                              let size = $7[0];
+                              let angle = $8[0];
+                              let start = $9[0];
+                              let end = $10[0];
+                              let cx = $11[0];
+                              let cy = $12[0];
+                              return new Ok(
+                                timed_paths(
+                                  segments(cx, cy, size, angle),
+                                  start,
+                                  end,
+                                ),
+                              );
+                            } else {
+                              return expects(
+                                name,
+                                "a Point and four ints: center, size, angle, start, end",
+                              );
+                            }
+                          } else {
+                            return expects(
+                              name,
+                              "a Point and four ints: center, size, angle, start, end",
+                            );
+                          }
+                        } else {
+                          return expects(
+                            name,
+                            "a Point and four ints: center, size, angle, start, end",
+                          );
+                        }
+                      } else {
+                        return expects(
+                          name,
+                          "a Point and four ints: center, size, angle, start, end",
+                        );
+                      }
+                    } else {
+                      return expects(
+                        name,
+                        "a Point and four ints: center, size, angle, start, end",
+                      );
+                    }
+                  } else {
+                    return expects(
+                      name,
+                      "a Point and four ints: center, size, angle, start, end",
+                    );
+                  }
+                } else {
+                  return expects(
+                    name,
+                    "a Point and four ints: center, size, angle, start, end",
+                  );
+                }
+              }
+            } else {
+              return expects(
+                name,
+                "a Point and four ints: center, size, angle, start, end",
+              );
+            }
+          } else {
+            return expects(
+              name,
+              "a Point and four ints: center, size, angle, start, end",
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
 function builtin(name, num_args, run) {
   return [name, new VFunc(new Builtin(name, num_args, run))];
+}
+
+function surface(name, segments) {
+  return builtin(
+    name,
+    5,
+    (args) => { return run_surface(name, segments, args); },
+  );
+}
+
+function surface_builtins() {
+  return listPrepend(
+    surface("mobius", $surfaces.mobius_segments),
+    listPrepend(
+      surface("hyperboloid", $surfaces.hyperboloid_segments),
+      listPrepend(
+        surface("klein", $surfaces.klein_segments),
+        listPrepend(
+          surface("gomboc", $surfaces.gomboc_segments),
+          listPrepend(
+            surface("pentomino", $surfaces.pentomino_segments),
+            $List$Empty$const,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 function list_builtins() {
@@ -230,6 +435,10 @@ function constructors() {
       );
     },
   );
+}
+
+function builtin_torus(args) {
+  return run_surface("torus", $surfaces.torus_segments, args);
 }
 
 function int_cmp(name, op) {
@@ -515,7 +724,21 @@ function builtins() {
                                 int_cmp("<=", (x, y) => { return x <= y; }),
                                 listPrepend(
                                   int_cmp(">=", (x, y) => { return x >= y; }),
-                                  $list.append(constructors(), list_builtins()),
+                                  listPrepend(
+                                    builtin("torus", 5, builtin_torus),
+                                    $list.flatten(
+                                      listPrepend(
+                                        constructors(),
+                                        listPrepend(
+                                          list_builtins(),
+                                          listPrepend(
+                                            surface_builtins(),
+                                            $List$Empty$const,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

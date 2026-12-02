@@ -21,7 +21,43 @@ export const all = /* @__PURE__ */ listPrepend(
           "tree",
           "fn draw(shape_slider: Int) -> List(Path) {\n  let depth = 4 + shape_slider / 20\n  branch(Point(0, 420), Point(0, -220), 0, depth)\n}\n\nfn branch(p: Point, d: Point, level: Int, depth: Int) -> List(Path) {\n  case level == depth {\n    True -> []\n    False -> {\n      let q = Point(p.x + d.x, p.y + d.y)\n      let left = Point({ d.x - d.y } / 2, { d.y + d.x } / 2)\n      let right = Point({ d.x + d.y } / 2, { d.y - d.x } / 2)\n      [\n        Path(Line(p, q), level * 4, level * 4 + 4, depth - level),\n        ..list.append(\n          branch(q, left, level + 1, depth),\n          branch(q, right, level + 1, depth),\n        )\n      ]\n    }\n  }\n}\n",
         ],
-        $List$Empty$const,
+        listPrepend(
+          [
+            "torus",
+            "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  torus(Point(0, 0), 300, angle, 0, 40)\n}\n",
+          ],
+          listPrepend(
+            [
+              "mobius",
+              "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  mobius(Point(0, 0), 300, angle, 0, 40)\n}\n",
+            ],
+            listPrepend(
+              [
+                "hyperboloid",
+                "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  hyperboloid(Point(0, 0), 300, angle, 0, 40)\n}\n",
+              ],
+              listPrepend(
+                [
+                  "klein",
+                  "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  klein(Point(0, 0), 320, angle, 0, 40)\n}\n",
+                ],
+                listPrepend(
+                  [
+                    "gomboc",
+                    "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  gomboc(Point(0, 0), 300, angle, 0, 40)\n}\n",
+                  ],
+                  listPrepend(
+                    [
+                      "pentomino",
+                      "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  pentomino(Point(0, 0), 300, angle, 0, 40)\n}\n",
+                    ],
+                    $List$Empty$const,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   ),

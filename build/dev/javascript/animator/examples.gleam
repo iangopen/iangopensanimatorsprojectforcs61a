@@ -93,4 +93,52 @@ fn branch(p: Point, d: Point, level: Int, depth: Int) -> List(Path) {
 }
 ",
   ),
+  #(
+    "torus",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  torus(Point(0, 0), 300, angle, 0, 40)
+}
+",
+  ),
+  #(
+    "mobius",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  mobius(Point(0, 0), 300, angle, 0, 40)
+}
+",
+  ),
+  #(
+    "hyperboloid",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  hyperboloid(Point(0, 0), 300, angle, 0, 40)
+}
+",
+  ),
+  #(
+    "klein",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  klein(Point(0, 0), 320, angle, 0, 40)
+}
+",
+  ),
+  #(
+    "gomboc",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  gomboc(Point(0, 0), 300, angle, 0, 40)
+}
+",
+  ),
+  #(
+    "pentomino",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  pentomino(Point(0, 0), 300, angle, 0, 40)
+}
+",
+  ),
 ]
