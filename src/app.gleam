@@ -1,6 +1,7 @@
 //// Animator -- an application for program-generated drawings.
 
 import builtins
+import camera
 import data
 import drawing
 import editor
@@ -69,6 +70,9 @@ pub type Msg {
 
   // Layout controls
   ToggleCode
+
+  // The drag camera moved (see camera.gleam): redraw with it, keeping the clock.
+  CameraMoved
 }
 
 // ── Init ───────────────────────────────────────────────────────────────────────
@@ -91,7 +95,7 @@ pub fn init(_flags: Nil) -> #(Model, Effect(Msg)) {
       error: "",
     ),
     // Effects that happen automatically at the start go here.
-    show_source(source),
+    effect.batch([show_source(source), listen_to_camera()]),
   )
 }
 
@@ -162,7 +166,26 @@ pub fn update(model: Model, msg: Msg) -> #(Model, Effect(Msg)) {
     }
 
     Replay -> #(model, effect.from(fn(_) { render.reset_clock() }))
+
+    // Re-evaluate with the camera's new angles. The clock is never reset, so
+    // the lines that have already drawn in stay drawn and the shape turns
+    // smoothly under the mouse. A drawing with no surfaces doesn't change, so
+    // nothing is redrawn. An error leaves everything as it was.
+    CameraMoved ->
+      case run_source(model.shape_slider, model.source) {
+        Ok(paths) if paths != model.paths -> #(
+          Model(..model, paths: paths),
+          animate(paths, False),
+        )
+        _ -> #(model, effect.none())
+      }
   }
+}
+
+/// Start the drag camera's listeners on the canvas. Each move of the camera
+/// dispatches CameraMoved, at most once per animation frame.
+fn listen_to_camera() -> Effect(Msg) {
+  effect.from(fn(dispatch) { camera.listen(fn() { dispatch(CameraMoved) }) })
 }
 
 /// The drop-down value that means "create a new drawing". Drawing names are
@@ -267,6 +290,9 @@ fn view_anim(model: Model) -> Element(Msg) {
     view_reveal_code(model),
     view_controls(model),
     html.canvas([attr.id("animation-canvas"), attr.class("canvas")]),
+    html.p([attr.class("canvas-hint")], [
+      html.text("Drag to rotate, double-click to reset"),
+    ]),
     view_error(model),
   ])
 }

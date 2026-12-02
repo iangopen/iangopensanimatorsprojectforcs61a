@@ -68,16 +68,6 @@ const tau = 6.283185307179586
 
 // ── Viewing ───────────────────────────────────────────────────────────────────
 
-// The angle spins a surface about its vertical (y) axis like a turntable. It
-// also tips the view about the x axis by an elevation that wobbles between
-// base - wobble and base + wobble degrees as it spins. The elevation is bounded
-// rather than a growing fraction of the angle. A growing x rotation would sooner
-// or later reach 90 degrees and show a flat surface exactly edge-on, but this
-// one always looks down on a surface from 20 to 50 degrees above it.
-const base_elevation = 35.0
-
-const elevation_wobble = 15.0
-
 // How far the camera sits from the surface's center, as a multiple of size (the
 // surface's outer radius). Larger is flatter.
 const camera_distance = 4.0
@@ -89,15 +79,16 @@ fn sin(x: Float) -> Float
 fn cos(x: Float) -> Float
 
 /// The canvas segments of the model edges, centred on (cx, cy), scaled so the
-/// farthest point is size from the center, and rotated by angle degrees. A size
-/// of zero or less draws nothing. A segment whose two ends round to the same
+/// farthest point is size from the center, and rotated by spin and tilt degrees
+/// (see rotate). A size of zero or less draws nothing. A segment whose two ends round to the same
 /// canvas point is dropped, because it would draw nothing.
 pub fn place(
   edges: List(Edge),
   cx: Int,
   cy: Int,
   size: Int,
-  angle: Int,
+  spin: Int,
+  tilt: Int,
 ) -> List(Segment) {
   let points = list.flat_map(edges, fn(edge) { [edge.0, edge.1] })
   case size <= 0, points {
@@ -117,7 +108,7 @@ pub fn place(
           let k = extent /. radius
           let at = fn(p) {
             scale(sub(p, middle), k)
-            |> rotate(int.to_float(angle))
+            |> rotate(int.to_float(spin), int.to_float(tilt))
             |> project(extent, cx, cy)
           }
           list.filter_map(edges, fn(edge) {
@@ -134,13 +125,19 @@ pub fn place(
   }
 }
 
-/// Spin p by degrees about the y axis. Then tip it about the x axis by the
-/// elevation for that angle (see base_elevation).
-pub fn rotate(p: Vec3, degrees: Float) -> Vec3 {
-  let a = radians(degrees)
+/// Turn p by spin degrees about the vertical (y) axis, like a turntable. Then
+/// tip it by tilt degrees about the horizontal (x) axis. A positive tilt tips the
+/// top toward the viewer.
+///
+/// At tilt 0 a surface is seen from exactly the side, so a flat one such as the
+/// torus or the Möbius strip shows edge-on as a thin band. Perspective keeps it
+/// from becoming a single line. Tilt 90 looks straight down on it, and a negative
+/// tilt looks up at it from below.
+pub fn rotate(p: Vec3, spin: Float, tilt: Float) -> Vec3 {
+  let a = radians(spin)
   let p =
     Vec3(p.x *. cos(a) +. p.z *. sin(a), p.y, p.z *. cos(a) -. p.x *. sin(a))
-  let e = radians(base_elevation +. elevation_wobble *. sin(a))
+  let e = radians(tilt)
   Vec3(p.x, p.y *. cos(e) +. p.z *. sin(e), p.z *. cos(e) -. p.y *. sin(e))
 }
 
@@ -207,7 +204,7 @@ fn ring_order(nv: Int, u_seam: Seam) -> List(Int) {
 
 // ── The surfaces ──────────────────────────────────────────────────────────────
 //
-// Each takes (cx, cy, size, angle) and returns its placed segments. The line
+// Each takes (cx, cy, size, spin, tilt) and returns its placed segments. The line
 // counts are kept to a few hundred, so a scene with every surface stays far below
 // the evaluator's step and path limits.
 
@@ -217,7 +214,8 @@ pub fn torus_segments(
   cx: Int,
   cy: Int,
   size: Int,
-  angle: Int,
+  spin: Int,
+  tilt: Int,
 ) -> List(Segment) {
   let nu = 16
   let nv = 12
@@ -229,7 +227,7 @@ pub fn torus_segments(
     Vec3(r *. cos(u), tube *. sin(v), r *. sin(u))
   })
   |> grid_edges
-  |> place(cx, cy, size, angle)
+  |> place(cx, cy, size, spin, tilt)
 }
 
 /// A Möbius strip lying flat: a band whose width (0.9 of its center circle's
@@ -240,7 +238,8 @@ pub fn mobius_segments(
   cx: Int,
   cy: Int,
   size: Int,
-  angle: Int,
+  spin: Int,
+  tilt: Int,
 ) -> List(Segment) {
   let nu = 40
   let nv = 5
@@ -252,7 +251,7 @@ pub fn mobius_segments(
     Vec3(r *. cos(u), s *. sin(u /. 2.0), r *. sin(u))
   })
   |> grid_edges
-  |> place(cx, cy, size, angle)
+  |> place(cx, cy, size, spin, tilt)
 }
 
 /// A hyperboloid of one sheet standing upright: x² + z² - (y / 1.3)² = 1 for
@@ -263,7 +262,8 @@ pub fn hyperboloid_segments(
   cx: Int,
   cy: Int,
   size: Int,
-  angle: Int,
+  spin: Int,
+  tilt: Int,
 ) -> List(Segment) {
   let n = 24
   let rows = 7
@@ -298,7 +298,7 @@ pub fn hyperboloid_segments(
     list.map(steps(n), ruling(1.0, _)),
     list.map(steps(n), ruling(-1.0, _)),
   ])
-  |> place(cx, cy, size, angle)
+  |> place(cx, cy, size, spin, tilt)
 }
 
 /// A Klein bottle in its classic bottle shape, lying on its side. This is the
@@ -311,7 +311,8 @@ pub fn klein_segments(
   cx: Int,
   cy: Int,
   size: Int,
-  angle: Int,
+  spin: Int,
+  tilt: Int,
 ) -> List(Segment) {
   let nu = 24
   let nv = 10
@@ -325,7 +326,7 @@ pub fn klein_segments(
     Vec3(x, z, y)
   })
   |> grid_edges
-  |> place(cx, cy, size, angle)
+  |> place(cx, cy, size, spin, tilt)
 }
 
 // The bottle-shaped Klein bottle, as an (x, y, z) triple whose outline lies in the
@@ -409,7 +410,8 @@ pub fn gomboc_segments(
   cx: Int,
   cy: Int,
   size: Int,
-  angle: Int,
+  spin: Int,
+  tilt: Int,
 ) -> List(Segment) {
   let nu = 16
   let nv = 13
@@ -426,7 +428,7 @@ pub fn gomboc_segments(
     Vec3(r *. cos(phi) *. fx, 0.85 *. h, r *. sin(phi) *. fz)
   })
   |> grid_edges
-  |> place(cx, cy, size, angle)
+  |> place(cx, cy, size, spin, tilt)
 }
 
 /// The F pentomino as a solid of five unit cubes lying flat. These are the cube
@@ -436,7 +438,8 @@ pub fn pentomino_segments(
   cx: Int,
   cy: Int,
   size: Int,
-  angle: Int,
+  spin: Int,
+  tilt: Int,
 ) -> List(Segment) {
   // The F's cells as (x, z) squares:  . X X
   //                                   X X .
@@ -476,7 +479,7 @@ pub fn pentomino_segments(
     list.filter(edges, fn(e) { layer(e) == 1 }),
   ])
   |> list.map(fn(e) { #(to_vec(e.0), to_vec(e.1)) })
-  |> place(cx, cy, size, angle)
+  |> place(cx, cy, size, spin, tilt)
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

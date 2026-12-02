@@ -8,6 +8,7 @@ each surface built-in also takes a start and end time. The wireframe lines are s
 each surface uses a fixed grid chosen to show its shape, a few hundred lines at most, so a scene with all of them stays far under the step and path limits.
 the klein bottle is the standard bottle-shaped immersion, whose neck passes through its side because a real klein bottle can't sit in 3D without crossing itself. the gomboc is a visual stand-in: a rounded body whose top and bottom narrow into two ridges at right angles, since a true Gömböc is only known numerically.
 because the built-ins return ordinary List(Path) values they combine with the rest of the language
+the canvas also has a drag camera: dragging left and right orbits every surface about the screen's vertical axis, and dragging up and down orbits it about the horizontal axis, on top of whatever spin and tilt the code passes. the drawing re-evaluates as you drag without restarting the animation, so lines that have already drawn stay drawn. double-clicking the canvas resets the camera, and it works with touch drags too. plain Line paths are not affected by the camera, only the surfaces.
 
 
 sample draw function:

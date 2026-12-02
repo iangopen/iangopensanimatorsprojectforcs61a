@@ -179,6 +179,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
 .canvas {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
+  /* Dragging turns the 3D surfaces' camera (camera_ffi.mjs). touch-action: none
+     lets a touch drag do the same instead of scrolling the page. */
+  cursor: grab;
+  touch-action: none;
+}
+
+/* The drag camera's hint, tucked in the bottom-left corner of the animation
+   pane. It ignores the pointer, so it never gets in the way of a drag. */
+.canvas-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  margin: 0;
+  color: #6a7a8a;
+  font: 11px ui-monospace, "SF Mono", Menlo, monospace;
+  pointer-events: none;
+  user-select: none;
 }
 
 

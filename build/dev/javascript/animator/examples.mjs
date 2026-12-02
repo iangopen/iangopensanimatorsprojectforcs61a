@@ -24,32 +24,32 @@ export const all = /* @__PURE__ */ listPrepend(
         listPrepend(
           [
             "torus",
-            "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  torus(Point(0, 0), 300, angle, 0, 40)\n}\n",
+            "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  let tilt = 30 + shape_slider * 2\n  torus(Point(0, 0), 300, spin, tilt, 0, 40)\n}\n",
           ],
           listPrepend(
             [
               "mobius",
-              "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  mobius(Point(0, 0), 300, angle, 0, 40)\n}\n",
+              "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  let tilt = 30 + shape_slider * 2\n  mobius(Point(0, 0), 300, spin, tilt, 0, 40)\n}\n",
             ],
             listPrepend(
               [
                 "hyperboloid",
-                "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  hyperboloid(Point(0, 0), 300, angle, 0, 40)\n}\n",
+                "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  let tilt = 30 + shape_slider * 2\n  hyperboloid(Point(0, 0), 300, spin, tilt, 0, 40)\n}\n",
               ],
               listPrepend(
                 [
                   "klein",
-                  "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  klein(Point(0, 0), 320, angle, 0, 40)\n}\n",
+                  "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  let tilt = 30 + shape_slider * 2\n  klein(Point(0, 0), 320, spin, tilt, 0, 40)\n}\n",
                 ],
                 listPrepend(
                   [
                     "gomboc",
-                    "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  gomboc(Point(0, 0), 300, angle, 0, 40)\n}\n",
+                    "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  let tilt = 30 + shape_slider * 2\n  gomboc(Point(0, 0), 300, spin, tilt, 0, 40)\n}\n",
                   ],
                   listPrepend(
                     [
                       "pentomino",
-                      "fn draw(shape_slider: Int) -> List(Path) {\n  let angle = shape_slider * 4\n  pentomino(Point(0, 0), 300, angle, 0, 40)\n}\n",
+                      "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  let tilt = 30 + shape_slider * 2\n  pentomino(Point(0, 0), 300, spin, tilt, 0, 40)\n}\n",
                     ],
                     $List$Empty$const,
                   ),

@@ -91,10 +91,6 @@ export const Grid$Grid$4 = (value) => value.point;
 
 const camera_distance = 4.0;
 
-const elevation_wobble = 15.0;
-
-const base_elevation = 35.0;
-
 const pi = 3.141592653589793;
 
 const tau = 6.283185307179586;
@@ -116,17 +112,23 @@ function radians(degrees) {
 }
 
 /**
- * Spin p by degrees about the y axis. Then tip it about the x axis by the
- * elevation for that angle (see base_elevation).
+ * Turn p by spin degrees about the vertical (y) axis, like a turntable. Then
+ * tip it by tilt degrees about the horizontal (x) axis. A positive tilt tips the
+ * top toward the viewer.
+ *
+ * At tilt 0 a surface is seen from exactly the side, so a flat one such as the
+ * torus or the Möbius strip shows edge-on as a thin band. Perspective keeps it
+ * from becoming a single line. Tilt 90 looks straight down on it, and a negative
+ * tilt looks up at it from below.
  */
-export function rotate(p, degrees) {
-  let a = radians(degrees);
+export function rotate(p, spin, tilt) {
+  let a = radians(spin);
   let p$1 = new Vec3(
     (p.x * cos(a)) + (p.z * sin(a)),
     p.y,
     (p.z * cos(a)) - (p.x * sin(a)),
   );
-  let e = radians(base_elevation + (elevation_wobble * sin(a)));
+  let e = radians(tilt);
   return new Vec3(
     p$1.x,
     (p$1.y * cos(e)) + (p$1.z * sin(e)),
@@ -166,11 +168,11 @@ function componentwise(a, b, f) {
 
 /**
  * The canvas segments of the model edges, centred on (cx, cy), scaled so the
- * farthest point is size from the center, and rotated by angle degrees. A size
- * of zero or less draws nothing. A segment whose two ends round to the same
+ * farthest point is size from the center, and rotated by spin and tilt degrees
+ * (see rotate). A size of zero or less draws nothing. A segment whose two ends round to the same
  * canvas point is dropped, because it would draw nothing.
  */
-export function place(edges, cx, cy, size, angle) {
+export function place(edges, cx, cy, size, spin, tilt) {
   let points = $list.flat_map(
     edges,
     (edge) => {
@@ -208,7 +210,7 @@ export function place(edges, cx, cy, size, angle) {
       let k = divideFloat(extent, radius);
       let at = (p) => {
         let _pipe = scale(sub(p, middle), k);
-        let _pipe$1 = rotate(_pipe, $int.to_float(angle));
+        let _pipe$1 = rotate(_pipe, $int.to_float(spin), $int.to_float(tilt));
         return project(_pipe$1, extent, cx, cy);
       };
       return $list.filter_map(
@@ -324,7 +326,7 @@ function fraction(i, n) {
  * A torus lying flat like a ring on a table. Its tube is 0.4 of its large
  * radius. 12 rings of 16 lines, then 16 cross-sections of 12 lines: 384 lines.
  */
-export function torus_segments(cx, cy, size, angle) {
+export function torus_segments(cx, cy, size, spin, tilt) {
   let nu = 16;
   let nv = 12;
   let tube = 0.4;
@@ -341,7 +343,7 @@ export function torus_segments(cx, cy, size, angle) {
     },
   );
   let _pipe$1 = grid_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, angle);
+  return place(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**
@@ -350,7 +352,7 @@ export function torus_segments(cx, cy, size, angle) {
  * 4) are one edge, drawn first as a single loop. 5 rows of 40 lines, then 40
  * cross-sections of 4 lines: 360 lines.
  */
-export function mobius_segments(cx, cy, size, angle) {
+export function mobius_segments(cx, cy, size, spin, tilt) {
   let nu = 40;
   let nv = 5;
   let half_width = 0.45;
@@ -367,7 +369,7 @@ export function mobius_segments(cx, cy, size, angle) {
     },
   );
   let _pipe$1 = grid_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, angle);
+  return place(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**
@@ -376,7 +378,7 @@ export function mobius_segments(cx, cy, size, angle) {
  * that lie wholly on it, so it is drawn as 7 circular rings (24 lines each),
  * then 24 straight rulings of one family, then 24 of the other: 216 lines.
  */
-export function hyperboloid_segments(cx, cy, size, angle) {
+export function hyperboloid_segments(cx, cy, size, spin, tilt) {
   let n = 24;
   let rows = 7;
   let height = 1.3;
@@ -420,7 +422,7 @@ export function hyperboloid_segments(cx, cy, size, angle) {
       ),
     ),
   );
-  return place(_pipe, cx, cy, size, angle);
+  return place(_pipe, cx, cy, size, spin, tilt);
 }
 
 function klein_bottle(u, v) {
@@ -447,7 +449,7 @@ function klein_bottle(u, v) {
  * u = π the tube meets u = 0 reversed (v ↦ π - v), which is the twisted seam.
  * 10 rings of 24 lines, then 24 cross-sections of 10 lines: 480 lines.
  */
-export function klein_segments(cx, cy, size, angle) {
+export function klein_segments(cx, cy, size, spin, tilt) {
   let nu = 24;
   let nv = 10;
   let _pipe = new Grid(
@@ -470,7 +472,7 @@ export function klein_segments(cx, cy, size, angle) {
     },
   );
   let _pipe$1 = grid_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, angle);
+  return place(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**
@@ -481,7 +483,7 @@ export function klein_segments(cx, cy, size, angle) {
  * right angles like the Gömböc's. 11 rings of 16 lines (the poles' rings vanish),
  * then 16 meridians of 12 lines: 368 lines.
  */
-export function gomboc_segments(cx, cy, size, angle) {
+export function gomboc_segments(cx, cy, size, spin, tilt) {
   let nu = 16;
   let nv = 13;
   let pinch = 0.8;
@@ -509,7 +511,7 @@ export function gomboc_segments(cx, cy, size, angle) {
     },
   );
   let _pipe$1 = grid_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, angle);
+  return place(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**
@@ -517,7 +519,7 @@ export function gomboc_segments(cx, cy, size, angle) {
  * edges with shared ones drawn once: first the bottom face's, then the top's,
  * then the vertical edges.
  */
-export function pentomino_segments(cx, cy, size, angle) {
+export function pentomino_segments(cx, cy, size, spin, tilt) {
   let cells = listPrepend(
     [1, 0],
     listPrepend(
@@ -577,5 +579,5 @@ export function pentomino_segments(cx, cy, size, angle) {
     _pipe$1,
     (e) => { return [to_vec(e[0]), to_vec(e[1])]; },
   );
-  return place(_pipe$2, cx, cy, size, angle);
+  return place(_pipe$2, cx, cy, size, spin, tilt);
 }

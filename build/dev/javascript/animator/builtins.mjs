@@ -69,132 +69,149 @@ function run_surface(name, segments, args) {
   if (args instanceof $Empty) {
     return expects(
       name,
-      "a Point and four ints: center, size, angle, start, end",
+      "a Point and five ints: center, size, spin, tilt, start, end",
     );
   } else {
     let $ = args.tail;
     if ($ instanceof $Empty) {
       return expects(
         name,
-        "a Point and four ints: center, size, angle, start, end",
+        "a Point and five ints: center, size, spin, tilt, start, end",
       );
     } else {
       let $1 = $.tail;
       if ($1 instanceof $Empty) {
         return expects(
           name,
-          "a Point and four ints: center, size, angle, start, end",
+          "a Point and five ints: center, size, spin, tilt, start, end",
         );
       } else {
         let $2 = $1.tail;
         if ($2 instanceof $Empty) {
           return expects(
             name,
-            "a Point and four ints: center, size, angle, start, end",
+            "a Point and five ints: center, size, spin, tilt, start, end",
           );
         } else {
           let $3 = $2.tail;
           if ($3 instanceof $Empty) {
             return expects(
               name,
-              "a Point and four ints: center, size, angle, start, end",
+              "a Point and five ints: center, size, spin, tilt, start, end",
             );
-          } else if ($3.tail instanceof $Empty) {
-            let $4 = args.head;
-            if ($4 instanceof VData) {
-              let $5 = $4.fields;
-              if ($5 instanceof $Empty) {
-                return expects(
-                  name,
-                  "a Point and four ints: center, size, angle, start, end",
-                );
-              } else {
-                let $6 = $5.tail;
+          } else {
+            let $4 = $3.tail;
+            if ($4 instanceof $Empty) {
+              return expects(
+                name,
+                "a Point and five ints: center, size, spin, tilt, start, end",
+              );
+            } else if ($4.tail instanceof $Empty) {
+              let $5 = args.head;
+              if ($5 instanceof VData) {
+                let $6 = $5.fields;
                 if ($6 instanceof $Empty) {
                   return expects(
                     name,
-                    "a Point and four ints: center, size, angle, start, end",
+                    "a Point and five ints: center, size, spin, tilt, start, end",
                   );
-                } else if ($6.tail instanceof $Empty) {
-                  let $7 = $.head;
-                  if ($7 instanceof VInt) {
-                    let $8 = $1.head;
+                } else {
+                  let $7 = $6.tail;
+                  if ($7 instanceof $Empty) {
+                    return expects(
+                      name,
+                      "a Point and five ints: center, size, spin, tilt, start, end",
+                    );
+                  } else if ($7.tail instanceof $Empty) {
+                    let $8 = $.head;
                     if ($8 instanceof VInt) {
-                      let $9 = $2.head;
+                      let $9 = $1.head;
                       if ($9 instanceof VInt) {
-                        let $10 = $3.head;
+                        let $10 = $2.head;
                         if ($10 instanceof VInt) {
-                          let $11 = $5.head;
+                          let $11 = $3.head;
                           if ($11 instanceof VInt) {
-                            let $12 = $6.head;
-                            if ($12 instanceof VInt && $4.tag === "Point") {
-                              let size = $7[0];
-                              let angle = $8[0];
-                              let start = $9[0];
-                              let end = $10[0];
-                              let cx = $11[0];
-                              let cy = $12[0];
-                              return new Ok(
-                                timed_paths(
-                                  segments(cx, cy, size, angle),
-                                  start,
-                                  end,
-                                ),
-                              );
+                            let $12 = $4.head;
+                            if ($12 instanceof VInt) {
+                              let $13 = $6.head;
+                              if ($13 instanceof VInt) {
+                                let $14 = $7.head;
+                                if ($14 instanceof VInt && $5.tag === "Point") {
+                                  let size = $8[0];
+                                  let spin = $9[0];
+                                  let tilt = $10[0];
+                                  let start = $11[0];
+                                  let end = $12[0];
+                                  let cx = $13[0];
+                                  let cy = $14[0];
+                                  return new Ok(
+                                    timed_paths(
+                                      segments(cx, cy, size, spin, tilt),
+                                      start,
+                                      end,
+                                    ),
+                                  );
+                                } else {
+                                  return expects(
+                                    name,
+                                    "a Point and five ints: center, size, spin, tilt, start, end",
+                                  );
+                                }
+                              } else {
+                                return expects(
+                                  name,
+                                  "a Point and five ints: center, size, spin, tilt, start, end",
+                                );
+                              }
                             } else {
                               return expects(
                                 name,
-                                "a Point and four ints: center, size, angle, start, end",
+                                "a Point and five ints: center, size, spin, tilt, start, end",
                               );
                             }
                           } else {
                             return expects(
                               name,
-                              "a Point and four ints: center, size, angle, start, end",
+                              "a Point and five ints: center, size, spin, tilt, start, end",
                             );
                           }
                         } else {
                           return expects(
                             name,
-                            "a Point and four ints: center, size, angle, start, end",
+                            "a Point and five ints: center, size, spin, tilt, start, end",
                           );
                         }
                       } else {
                         return expects(
                           name,
-                          "a Point and four ints: center, size, angle, start, end",
+                          "a Point and five ints: center, size, spin, tilt, start, end",
                         );
                       }
                     } else {
                       return expects(
                         name,
-                        "a Point and four ints: center, size, angle, start, end",
+                        "a Point and five ints: center, size, spin, tilt, start, end",
                       );
                     }
                   } else {
                     return expects(
                       name,
-                      "a Point and four ints: center, size, angle, start, end",
+                      "a Point and five ints: center, size, spin, tilt, start, end",
                     );
                   }
-                } else {
-                  return expects(
-                    name,
-                    "a Point and four ints: center, size, angle, start, end",
-                  );
                 }
+              } else {
+                return expects(
+                  name,
+                  "a Point and five ints: center, size, spin, tilt, start, end",
+                );
               }
             } else {
               return expects(
                 name,
-                "a Point and four ints: center, size, angle, start, end",
+                "a Point and five ints: center, size, spin, tilt, start, end",
               );
             }
-          } else {
-            return expects(
-              name,
-              "a Point and four ints: center, size, angle, start, end",
-            );
           }
         }
       }
@@ -209,7 +226,7 @@ function builtin(name, num_args, run) {
 function surface(name, segments) {
   return builtin(
     name,
-    5,
+    6,
     (args) => { return run_surface(name, segments, args); },
   );
 }
@@ -725,7 +742,7 @@ function builtins() {
                                 listPrepend(
                                   int_cmp(">=", (x, y) => { return x >= y; }),
                                   listPrepend(
-                                    builtin("torus", 5, builtin_torus),
+                                    builtin("torus", 6, builtin_torus),
                                     $list.flatten(
                                       listPrepend(
                                         constructors(),

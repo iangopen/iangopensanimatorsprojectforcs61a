@@ -9,12 +9,14 @@
 //// 2. place centres those edges on the origin and scales them so that the
 ////    farthest point is size away, so size means the same thing for every surface:
 ////    its outer radius on the canvas.
-//// 3. Each point is rotated (rotate), perspective-projected (project), rounded
+//// 3. Each point is rotated by the code's spin and tilt (rotate), then by the
+////    user's drag camera (orbit), then perspective-projected (project), rounded
 ////    to the canvas's integer coordinates, and offset by the surface's center.
 ////
 //// The draw language only has integers, so all of this runs in Gleam with floats;
 //// builtins.gleam turns the resulting segments into ordinary Path values.
 
+import camera
 import gleam/float
 import gleam/int
 import gleam/list
@@ -79,8 +81,9 @@ fn sin(x: Float) -> Float
 fn cos(x: Float) -> Float
 
 /// The canvas segments of the model edges, centred on (cx, cy), scaled so the
-/// farthest point is size from the center, and rotated by spin and tilt degrees
-/// (see rotate). A size of zero or less draws nothing. A segment whose two ends round to the same
+/// farthest point is size from the center, rotated by spin and tilt degrees (see
+/// rotate), and then turned by the drag camera (see orbit). A size of zero or
+/// less draws nothing. A segment whose two ends round to the same
 /// canvas point is dropped, because it would draw nothing.
 pub fn place(
   edges: List(Edge),
@@ -106,9 +109,11 @@ pub fn place(
         False -> {
           let extent = int.to_float(size)
           let k = extent /. radius
+          let #(yaw, pitch) = camera.angles()
           let at = fn(p) {
             scale(sub(p, middle), k)
             |> rotate(int.to_float(spin), int.to_float(tilt))
+            |> orbit(yaw, pitch)
             |> project(extent, cx, cy)
           }
           list.filter_map(edges, fn(edge) {
@@ -139,6 +144,28 @@ pub fn rotate(p: Vec3, spin: Float, tilt: Float) -> Vec3 {
     Vec3(p.x *. cos(a) +. p.z *. sin(a), p.y, p.z *. cos(a) -. p.x *. sin(a))
   let e = radians(tilt)
   Vec3(p.x, p.y *. cos(e) +. p.z *. sin(e), p.z *. cos(e) -. p.y *. sin(e))
+}
+
+/// Turn p by the drag camera, in screen space, after the code's own rotation.
+/// Yaw turns it about the screen's vertical axis, so dragging right carries the
+/// near side to the right. Pitch then turns it about the screen's horizontal axis,
+/// so dragging down carries the near side down and tips the top toward the
+/// viewer. At 0, 0 (the camera's resting state) p is returned unchanged.
+pub fn orbit(p: Vec3, yaw: Float, pitch: Float) -> Vec3 {
+  case yaw == 0.0 && pitch == 0.0 {
+    True -> p
+    False -> {
+      let a = radians(yaw)
+      let p =
+        Vec3(
+          p.x *. cos(a) -. p.z *. sin(a),
+          p.y,
+          p.z *. cos(a) +. p.x *. sin(a),
+        )
+      let e = radians(pitch)
+      Vec3(p.x, p.y *. cos(e) +. p.z *. sin(e), p.z *. cos(e) -. p.y *. sin(e))
+    }
+  }
 }
 
 /// Perspective-project p onto the canvas around (cx, cy), flipping y so up is up.
