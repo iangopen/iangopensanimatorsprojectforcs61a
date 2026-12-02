@@ -14,14 +14,16 @@ Also follow everything in AGENTS.md.
 
 The extension is described in `extension.txt`: a 3D wireframe system of six surface built-ins
 (torus, mobius, hyperboloid, klein, gomboc, pentomino). All six take the same arguments,
-`(center, size, angle, start, end)`, and return ordinary `List(Path)` values whose lines are
-spread across the start..end time window.
+`(center, size, spin, tilt, start, end)`, and return ordinary `List(Path)` values whose lines
+are spread across the start..end time window. spin turns a surface about its vertical axis
+and tilt tips it toward the viewer, both in degrees. Tilt 0 is a side view and 90 looks
+straight down.
 
 - `src/surfaces.gleam` holds the float 3D math. Each surface produces model-space 3D edges.
   Most come from a parametric `Grid` (through `grid_edges`, whose `Seam` handles twisted
   wraps), while the hyperboloid and pentomino list their edges directly. Then `place`
-  centres them, scales them so `size` is the outer radius, rotates them (`rotate`), and
-  perspective-projects them (`project`). A new surface needs only its own model edges.
+  centres them, scales them so `size` is the outer radius, rotates them by spin and
+  then tilt (`rotate`), and perspective-projects them (`project`). A new surface needs only its own model edges.
   `src/surfaces_ffi.mjs` supplies `sin`/`cos`, which gleam/float lacks.
 - `src/builtins.gleam` registers the surfaces. `torus` uses `builtin_torus`, and the
   others use `surface_builtins()`. Each one goes through `run_surface`, which checks the
@@ -35,18 +37,19 @@ spread across the start..end time window.
 Last updated 2026-12-01.
 
 Working and verified:
-- All six surfaces are built-ins with one shared argument order. The line counts are torus 384, mobius 360, hyperboloid 216, klein 480, gomboc 368 and pentomino 44. A size of 0 or less draws nothing.
-- Rotation: the angle spins a surface about its vertical axis, and the view elevation wobbles between 20° and 50° (35° ± 15°·sin angle). The camera distance is 4·size and the thickness is 2. In the browser, every surface was checked at sliders 0, 12, 23, 35 and 50: each was recognizable, turned with the slider, and never went flat. The thinnest projected height/width ratio over sliders 0–100 is 0.40 (klein).
-- Shape checks:
-  - The Möbius strip's single edge draws first, as one closed 80-line loop.
-  - The hyperboloid shows both families of straight rulings.
-  - The Klein bottle is the bottle immersion, laid flat so its outline never turns edge-on.
-- A scene with all six surfaces in one draw renders in the browser. It uses 1,851 paths and 3,792 of the 250,000 steps (1.5%).
-- Bad calls (wrong argument count or wrong types) give a type error naming the surface. The app keeps running.
+- All six surfaces take `(center, size, spin, tilt, start, end)`. Both rotations happen in `surfaces.rotate`, so all six behave the same way. There is no built-in tilt or wobble anymore. The line counts are torus 384, mobius 360, hyperboloid 216, klein 480, gomboc 368 and pentomino 44. A size of 0 or less draws nothing.
+- Tilt 0 is a side view. A flat surface shows edge-on as a thin band, but perspective keeps it from becoming a line: the torus is 208 px high at size 300. Tilt 90 looks straight down, and a negative tilt looks up from below.
+- Checked in the browser with a scratch grid of 8 copies per surface:
+  - torus, mobius and klein at spin 0 with tilt 0/30/60/90 visibly tip from side-on to top-down
+  - at tilt 40, spin 0/30/60/90 visibly turns them
+- Every example renders in the browser: fan, square_spiral, string_art, tree, and the six surfaces. Each surface demo uses `spin = shape_slider * 4` and `tilt = 30 + shape_slider * 2`, so it tumbles on two axes. The 30° offset keeps the default view from starting edge-on.
+- Errors: an old 5-argument call says "torus takes 6 argument(s) but was given 5". Wrong types give "… expects a Point and five ints: center, size, spin, tilt, start, end".
+- A scene with all six surfaces stays near 1,850 paths and about 3,800 of the 250,000 steps. The rotation change doesn't change either number.
 - `gleam test`: 88 pass. The only failures are the expected Problem 13 (`public_url`) and Problem 14 (`video_url`). `gleam test -- q1` passes.
 
 Still open:
+- Browsers that saved an example under the old 5-argument signature keep their saved code, because saved code always wins. Those examples now show the argument-count error until they are edited. The dev browser's copies were updated (only exact, unedited old defaults were replaced), but other browsers and a deployed site's visitors are not migrated.
 - The gomboc is a visual stand-in, not a true mono-monostatic body. The pentomino is fixed to the F shape. extension.txt originally said "groombuk" and "pentominoe()"; these were read as Gömböc and pentomino.
-- There is no `detail` argument (grid density is fixed per surface), and no independent control of a third rotation axis.
-- The torus's `size` now means the outer radius, not the large radius, so a saved torus drawing renders about 30% smaller than before.
-- Deploying (`public_url`), the video (`video_url`), and the video's own draw function are not done.
+- There is no `detail` argument (grid density is fixed per surface), and no roll about the viewing axis.
+- Drag-to-rotate in the UI is out of scope.
+- Deploying (`public_url`), the video (`video_url`), and the video's own draw function are not done. The video's draw function must not go in examples.gleam.
