@@ -93,4 +93,12 @@ fn branch(p: Point, d: Point, level: Int, depth: Int) -> List(Path) {
 }
 ",
   ),
+  #(
+    "torus",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let angle = shape_slider * 4
+  torus(Point(0, 0), 220, angle, 0, 40)
+}
+",
+  ),
 ]

@@ -20,6 +20,7 @@ import gleam/list
 import gleam/result
 import limits
 import mutable_dict
+import surfaces
 
 /// A new global frame that binds the built-ins, ready for
 /// parser.parse_program to add a program's functions.
@@ -54,6 +55,7 @@ fn builtins() -> Bindings {
     int_cmp(">", fn(x, y) { x > y }),
     int_cmp("<=", fn(x, y) { x <= y }),
     int_cmp(">=", fn(x, y) { x >= y }),
+    builtin("torus", 5, builtin_torus),
     ..list.append(constructors(), list_builtins())
   ])
 }
@@ -277,4 +279,52 @@ fn value_equal_lists(
       }
     _, _ -> Ok(False)
   }
+}
+
+// ── 3D wireframe surfaces (extension.txt) ─────────────────────────────────────
+//
+// Each surface built-in takes its center Point, a size, a rotation angle in
+// degrees, and the start and end times of the window its wireframe draws in. The
+// 3D math is in surfaces.gleam; these turn its segments into ordinary Paths, so a
+// surface combines with the rest of the language like any other List(Path).
+
+// torus(center, size, angle, start, end): a torus whose large radius is size.
+fn builtin_torus(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [
+      VData("Point", [VInt(cx), VInt(cy)]),
+      VInt(size),
+      VInt(angle),
+      VInt(start),
+      VInt(end),
+    ] ->
+      Ok(timed_paths(surfaces.torus_segments(cx, cy, size, angle), start, end))
+    _ ->
+      expects("torus", "a Point and four ints: center, size, angle, start, end")
+  }
+}
+
+// The list of Paths, one per segment and in order, with the start..end window
+// divided evenly among them so the surface draws itself in one line at a time.
+// Building each Path is a step of work, so the whole list is charged up front.
+fn timed_paths(
+  segments: List(surfaces.Segment),
+  start: Int,
+  end: Int,
+) -> Value {
+  let n = list.length(segments)
+  limits.charge(n)
+  let time = fn(i) { start + { end - start } * i / n }
+  let point = fn(p: surfaces.Point2) { VData("Point", [VInt(p.0), VInt(p.1)]) }
+  VList(
+    list.index_map(segments, fn(segment, i) {
+      let #(a, b) = segment
+      VData("Path", [
+        VData("Line", [point(a), point(b)]),
+        VInt(time(i)),
+        VInt(time(i + 1)),
+        VInt(2),
+      ])
+    }),
+  )
 }
