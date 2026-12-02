@@ -12,31 +12,41 @@ Also follow everything in AGENTS.md.
 
 ## Design
 
-The extension is described in `extension.txt`: a 3D wireframe system of surface built-ins
-(torus, mobius, hyperboloid, klein, …). Each surface maps a 2-parameter grid to 3D points,
-rotates them, perspective-projects them to 2D, and returns ordinary `List(Path)` values whose
-lines are spread across a start..end time window.
+The extension is described in `extension.txt`: a 3D wireframe system of six surface built-ins
+(torus, mobius, hyperboloid, klein, gomboc, pentomino). All six take the same arguments,
+`(center, size, angle, start, end)`, and return ordinary `List(Path)` values whose lines are
+spread across the start..end time window.
 
-- `src/surfaces.gleam` — the float 3D math (parametric grid, rotation, projection, wireframe
-  segments). `src/surfaces_ffi.mjs` supplies `sin`/`cos`, which gleam/float lacks.
-- `src/builtins.gleam` — registers each surface as a built-in and turns its segments into
-  timed `Path` values (`timed_paths`).
-- `src/examples.gleam` — demo drawings (e.g. `torus`).
+- `src/surfaces.gleam` holds the float 3D math. Each surface produces model-space 3D edges.
+  Most come from a parametric `Grid` (through `grid_edges`, whose `Seam` handles twisted
+  wraps), while the hyperboloid and pentomino list their edges directly. Then `place`
+  centres them, scales them so `size` is the outer radius, rotates them (`rotate`), and
+  perspective-projects them (`project`). A new surface needs only its own model edges.
+  `src/surfaces_ffi.mjs` supplies `sin`/`cos`, which gleam/float lacks.
+- `src/builtins.gleam` registers the surfaces. `torus` uses `builtin_torus`, and the
+  others use `surface_builtins()`. Each one goes through `run_surface`, which checks the
+  arguments, and `timed_paths`, which builds the Paths and spreads their times.
+- `src/examples.gleam` has one demo drawing per surface. The drawing for the video must
+  NOT go in examples.gleam, because the video has to use a draw function that isn't in
+  that file.
 
 ## Status
 
 Last updated 2026-12-01.
 
 Working and verified:
-- `torus(center, size, angle, start, end)` is registered in builtins.gleam. It returns 384 Paths: 12 rings of 16 lines, then 16 cross-sections of 12 lines. Their times split start..end evenly.
-- Defaults: a 16×12 grid, tube radius 0.4·size, rotation by angle° about x plus a fixed 25° y tilt, camera distance 4·(size + tube), and thickness 2. A size of 0 or less draws nothing.
-- One torus costs about 400 of the 250,000 evaluation steps. 50 tori in one drawing still fit. About 260 tori hit the 100,000-path limit and show a clean error.
-- Bad calls show a type error in the app and nothing crashes: the wrong argument count gives "torus takes 5 argument(s)…", and wrong argument types give "torus expects a Point and four ints…". This was checked in the browser.
-- The "torus" demo drawing is in examples.gleam. It was checked in the browser: it draws in over 4 s, and moving the slider rotates it.
-- `gleam test`: 88 pass. The 2 failures were already there before this work: Problem 13 `public_url` and Problem 14 `video_url` are empty in app.gleam. `gleam test -- q1` passes.
+- All six surfaces are built-ins with one shared argument order. The line counts are torus 384, mobius 360, hyperboloid 216, klein 480, gomboc 368 and pentomino 44. A size of 0 or less draws nothing.
+- Rotation: the angle spins a surface about its vertical axis, and the view elevation wobbles between 20° and 50° (35° ± 15°·sin angle). The camera distance is 4·size and the thickness is 2. In the browser, every surface was checked at sliders 0, 12, 23, 35 and 50: each was recognizable, turned with the slider, and never went flat. The thinnest projected height/width ratio over sliders 0–100 is 0.40 (klein).
+- Shape checks:
+  - The Möbius strip's single edge draws first, as one closed 80-line loop.
+  - The hyperboloid shows both families of straight rulings.
+  - The Klein bottle is the bottle immersion, laid flat so its outline never turns edge-on.
+- A scene with all six surfaces in one draw renders in the browser. It uses 1,851 paths and 3,792 of the 250,000 steps (1.5%).
+- Bad calls (wrong argument count or wrong types) give a type error naming the surface. The app keeps running.
+- `gleam test`: 88 pass. The only failures are the expected Problem 13 (`public_url`) and Problem 14 (`video_url`). `gleam test -- q1` passes.
 
 Still open:
-- More surfaces: mobius (its grid wraps with a twist, so it needs its own wrap rule in `wireframe`), hyperboloid, klein, and the others in extension.txt.
-- Rotation about all 3 axes. Right now there is one angle plus a fixed tilt.
-- The `detail` argument for grid density.
-- Near angle 90° (slider ≈ 22–23) the torus is almost edge-on. That is expected for x-axis rotation.
+- The gomboc is a visual stand-in, not a true mono-monostatic body. The pentomino is fixed to the F shape. extension.txt originally said "groombuk" and "pentominoe()"; these were read as Gömböc and pentomino.
+- There is no `detail` argument (grid density is fixed per surface), and no independent control of a third rotation axis.
+- The torus's `size` now means the outer radius, not the large radius, so a saved torus drawing renders about 30% smaller than before.
+- Deploying (`public_url`), the video (`video_url`), and the video's own draw function are not done.
