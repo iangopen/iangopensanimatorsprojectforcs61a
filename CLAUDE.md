@@ -24,3 +24,19 @@ lines are spread across a start..end time window.
 - `src/examples.gleam` — demo drawings (e.g. `torus`).
 
 ## Status
+
+Last updated 2026-12-01.
+
+Working and verified:
+- `torus(center, size, angle, start, end)` is registered in builtins.gleam. It returns 384 Paths: 12 rings of 16 lines, then 16 cross-sections of 12 lines. Their times split start..end evenly.
+- Defaults: a 16×12 grid, tube radius 0.4·size, rotation by angle° about x plus a fixed 25° y tilt, camera distance 4·(size + tube), and thickness 2. A size of 0 or less draws nothing.
+- One torus costs about 400 of the 250,000 evaluation steps. 50 tori in one drawing still fit. About 260 tori hit the 100,000-path limit and show a clean error.
+- Bad calls show a type error in the app and nothing crashes: the wrong argument count gives "torus takes 5 argument(s)…", and wrong argument types give "torus expects a Point and four ints…". This was checked in the browser.
+- The "torus" demo drawing is in examples.gleam. It was checked in the browser: it draws in over 4 s, and moving the slider rotates it.
+- `gleam test`: 88 pass. The 2 failures were already there before this work: Problem 13 `public_url` and Problem 14 `video_url` are empty in app.gleam. `gleam test -- q1` passes.
+
+Still open:
+- More surfaces: mobius (its grid wraps with a twist, so it needs its own wrap rule in `wireframe`), hyperboloid, klein, and the others in extension.txt.
+- Rotation about all 3 axes. Right now there is one angle plus a fixed tilt.
+- The `detail` argument for grid density.
+- Near angle 90° (slider ≈ 22–23) the torus is almost edge-on. That is expected for x-axis rotation.
