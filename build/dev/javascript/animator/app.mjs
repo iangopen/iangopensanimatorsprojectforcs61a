@@ -146,12 +146,12 @@ const new_option = "__new__";
  * Your app's public address, once you've deployed it in Problem 13, such as
  * "https://your-username.github.io/animator/".
  */
-export const public_url = "";
+export const public_url = "https://iangopen.github.io/iangopensanimatorsprojectforcs61a/";
 
 /**
  * Set to True if you would like your app's URL included in the course gallery.
  */
-export const include_app_in_gallery = false;
+export const include_app_in_gallery = true;
 
 /**
  * A link to your video from Problem 14, which anyone with the link can watch.
@@ -213,10 +213,10 @@ export function init(_) {
       "Pattern match failed, no pattern matched the value.",
       {
         value: $1,
-        start: 2808,
-        end: 2865,
-        pattern_start: 2819,
-        pattern_end: 2829
+        start: 2868,
+        end: 2925,
+        pattern_start: 2879,
+        pattern_end: 2889
       }
     )
   }
@@ -736,10 +736,10 @@ export function main() {
       "Pattern match failed, no pattern matched the value.",
       {
         value: $,
-        start: 12801,
-        end: 12850,
-        pattern_start: 12812,
-        pattern_end: 12817
+        start: 12861,
+        end: 12910,
+        pattern_start: 12872,
+        pattern_end: 12877
       }
     )
   }
