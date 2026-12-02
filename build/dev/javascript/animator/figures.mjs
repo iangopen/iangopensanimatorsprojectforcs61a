@@ -1039,3 +1039,250 @@ export function moai_strokes(cx, cy, size, spin, tilt) {
   );
   return $surfaces.place_strips(_pipe, cx, cy, size, spin, tilt);
 }
+
+function solid(bottom, top) {
+  if (bottom instanceof $Empty) {
+    return block(bottom, top);
+  } else if (top instanceof $Empty) {
+    return block(bottom, top);
+  } else {
+    let $ = bottom.tail;
+    if ($ instanceof $Empty) {
+      return block(bottom, top);
+    } else {
+      let $1 = top.tail;
+      if ($1 instanceof $Empty) {
+        return block(bottom, top);
+      } else {
+        let $2 = $.tail;
+        if ($2 instanceof $Empty) {
+          return block(bottom, top);
+        } else {
+          let $3 = $1.tail;
+          if ($3 instanceof $Empty) {
+            return block(bottom, top);
+          } else {
+            let $4 = $2.tail;
+            if ($4 instanceof $Empty) {
+              return block(bottom, top);
+            } else {
+              let $5 = $3.tail;
+              if ($5 instanceof $Empty) {
+                return block(bottom, top);
+              } else if ($4.tail instanceof $Empty && $5.tail instanceof $Empty) {
+                let b0 = bottom.head;
+                let t0 = top.head;
+                let b1 = $.head;
+                let t1 = $1.head;
+                let b2 = $2.head;
+                let t2 = $3.head;
+                let b3 = $4.head;
+                let t3 = $5.head;
+                return listPrepend(
+                  listPrepend(
+                    b0,
+                    listPrepend(
+                      b1,
+                      listPrepend(
+                        b2,
+                        listPrepend(
+                          b3,
+                          listPrepend(
+                            b0,
+                            listPrepend(
+                              t0,
+                              listPrepend(
+                                t1,
+                                listPrepend(
+                                  t2,
+                                  listPrepend(
+                                    t3,
+                                    listPrepend(t0, $List$Empty$const),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  listPrepend(
+                    listPrepend(
+                      t1,
+                      listPrepend(
+                        b1,
+                        listPrepend(
+                          b2,
+                          listPrepend(
+                            t2,
+                            listPrepend(t3, listPrepend(b3, $List$Empty$const)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    $List$Empty$const,
+                  ),
+                );
+              } else {
+                return block(bottom, top);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+function arch(bottom, across, r, tall) {
+  let up = new Vec3(0.0, 1.0, 0.0);
+  let spring = add(bottom, scale(up, tall));
+  let curve = path(
+    12,
+    (t) => {
+      let a = pi * (1.0 - t);
+      return add(spring, add(scale(across, r * cos(a)), scale(up, r * sin(a))));
+    },
+  );
+  return $list.flatten(
+    listPrepend(
+      listPrepend(add(bottom, scale(across, 0.0 - r)), $List$Empty$const),
+      listPrepend(
+        curve,
+        listPrepend(
+          listPrepend(
+            add(bottom, scale(across, r)),
+            listPrepend(add(bottom, scale(across, 0.0 - r)), $List$Empty$const),
+          ),
+          $List$Empty$const,
+        ),
+      ),
+    ),
+  );
+}
+
+/**
+ * The Campanile (Sather Tower), drawn base up: a slightly wider base, the tall
+ * square shaft, a clock face on each side near its top, the clock band, a
+ * balcony ledge, the belfry with two open arched windows on each side, its
+ * cornice, then the pointed pyramidal spire and the lantern at its tip.
+ * 29 strokes.
+ */
+export function campanile_strokes(cx, cy, size, spin, tilt) {
+  let half = 0.5;
+  let x = new Vec3(1.0, 0.0, 0.0);
+  let z = new Vec3(0.0, 0.0, 1.0);
+  let sides = listPrepend(
+    [scale(z, -1.0), x],
+    listPrepend(
+      [x, z],
+      listPrepend(
+        [z, scale(x, -1.0)],
+        listPrepend([scale(x, -1.0), scale(z, -1.0)], $List$Empty$const),
+      ),
+    ),
+  );
+  let clocks = $list.map(
+    sides,
+    (side) => {
+      let out = side[0];
+      return ring(
+        add(new Vec3(0.0, 5.55, 0.0), scale(out, half + 0.01)),
+        scale(side[1], 0.27),
+        new Vec3(0.0, 0.27, 0.0),
+        20,
+      );
+    },
+  );
+  let windows = $list.flat_map(
+    sides,
+    (side) => {
+      let out = side[0];
+      let along = side[1];
+      return $list.map(
+        listPrepend(-0.2, listPrepend(0.2, $List$Empty$const)),
+        (offset) => {
+          return arch(
+            add(
+              new Vec3(0.0, 6.4, 0.0),
+              add(scale(out, half), scale(along, offset)),
+            ),
+            along,
+            0.12,
+            0.55,
+          );
+        },
+      );
+    },
+  );
+  let tier = (y0, y1, h0, h1) => {
+    return solid(square(y0, h0), square(y1, h1));
+  };
+  let _pipe = $list.flatten(
+    toList([
+      tier(0.0, 0.6, 0.62, 0.62),
+      tier(0.6, 6.0, half, half),
+      clocks,
+      tier(5.98, 6.1, 0.54, 0.54),
+      tier(6.1, 6.18, 0.64, 0.64),
+      tier(6.18, 7.32, half, half),
+      windows,
+      tier(7.32, 7.42, 0.58, 0.58),
+      tier(7.42, 9.3, half, 0.0),
+      tier(9.3, 9.54, 0.07, 0.07),
+      listPrepend(
+        listPrepend(
+          new Vec3(0.0, 9.54, 0.0),
+          listPrepend(new Vec3(0.0, 9.8, 0.0), $List$Empty$const),
+        ),
+        $List$Empty$const,
+      ),
+    ]),
+  );
+  return $surfaces.place_strips(_pipe, cx, cy, size, spin, tilt);
+}
+
+/**
+ * A grizzly bear on all fours, side on at spin 0 (it faces -x): four thick,
+ * short legs with their broad paws first, then the long body sloping down to
+ * the rump, the high shoulder hump that grizzlies have, the heavy head slung
+ * below the hump with its tapering muzzle and nose, the rounded ears, and the
+ * small tail. Each leg has four side lines, so it shows its thickness from the
+ * side as well as the front. 67 strokes.
+ */
+export function grizzly_strokes(cx, cy, size, spin, tilt) {
+  let leg = (x, z, top) => {
+    return $list.append(
+      limb(new Vec3(x, top, z), new Vec3(x, 0.12, z), 0.27, 0.22, 4),
+      ovoid(new Vec3(x - 0.08, 0.07, z), 0.24, 0.07, 0.19, 1, 2),
+    );
+  };
+  let ear = (z) => {
+    return ovoid(new Vec3(-1.02, 1.46, z), 0.1, 0.1, 0.05, 1, 2);
+  };
+  let _pipe = $list.flatten(
+    toList([
+      leg(-0.6, -0.3, 0.85),
+      leg(-0.6, 0.3, 0.85),
+      leg(0.6, -0.3, 0.8),
+      leg(0.6, 0.3, 0.8),
+      ellipsoid(
+        new Vec3(0.05, 0.98, 0.0),
+        new Vec3(1.0, -0.08, 0.0),
+        new Vec3(0.04, 0.5, 0.0),
+        new Vec3(0.0, 0.0, 0.52),
+        3,
+        3,
+      ),
+      ovoid(new Vec3(-0.5, 1.4, 0.0), 0.46, 0.36, 0.42, 2, 3),
+      ovoid(new Vec3(-1.12, 1.18, 0.0), 0.33, 0.28, 0.28, 2, 3),
+      ovoid(new Vec3(-1.42, 1.06, 0.0), 0.22, 0.14, 0.15, 2, 2),
+      ovoid(new Vec3(-1.63, 1.08, 0.0), 0.05, 0.05, 0.07, 1, 2),
+      ear(-0.19),
+      ear(0.19),
+      ovoid(new Vec3(1.04, 1.0, 0.0), 0.09, 0.08, 0.08, 1, 2),
+    ]),
+  );
+  return $surfaces.place_strips(_pipe, cx, cy, size, spin, tilt);
+}

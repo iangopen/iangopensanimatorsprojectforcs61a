@@ -637,6 +637,149 @@ pub fn moai_strokes(
   |> surfaces.place_strips(cx, cy, size, spin, tilt)
 }
 
+/// The Campanile (Sather Tower), drawn base up: a slightly wider base, the tall
+/// square shaft, a clock face on each side near its top, the clock band, a
+/// balcony ledge, the belfry with two open arched windows on each side, its
+/// cornice, then the pointed pyramidal spire and the lantern at its tip.
+/// 29 strokes.
+pub fn campanile_strokes(
+  cx: Int,
+  cy: Int,
+  size: Int,
+  spin: Int,
+  tilt: Int,
+) -> List(Stroke) {
+  let half = 0.5
+  let x = Vec3(1.0, 0.0, 0.0)
+  let z = Vec3(0.0, 0.0, 1.0)
+  // The four sides, each as (its outward normal, the direction across it).
+  let sides = [
+    #(scale(z, -1.0), x),
+    #(x, z),
+    #(z, scale(x, -1.0)),
+    #(scale(x, -1.0), scale(z, -1.0)),
+  ]
+  let clocks =
+    list.map(sides, fn(side) {
+      let #(out, _) = side
+      ring(
+        add(Vec3(0.0, 5.55, 0.0), scale(out, half +. 0.01)),
+        scale(side.1, 0.27),
+        Vec3(0.0, 0.27, 0.0),
+        20,
+      )
+    })
+  let windows =
+    list.flat_map(sides, fn(side) {
+      let #(out, along) = side
+      list.map([-0.2, 0.2], fn(offset) {
+        arch(
+          add(Vec3(0.0, 6.4, 0.0), add(scale(out, half), scale(along, offset))),
+          along,
+          0.12,
+          0.55,
+        )
+      })
+    })
+  // A square block from height y0 to y1, half-width h0 at the bottom and h1
+  // at the top (0 makes a pyramid), drawn as two strokes (see solid).
+  let tier = fn(y0, y1, h0, h1) { solid(square(y0, h0), square(y1, h1)) }
+  list.flatten([
+    tier(0.0, 0.6, 0.62, 0.62),
+    tier(0.6, 6.0, half, half),
+    clocks,
+    tier(5.98, 6.1, 0.54, 0.54),
+    tier(6.1, 6.18, 0.64, 0.64),
+    tier(6.18, 7.32, half, half),
+    windows,
+    tier(7.32, 7.42, 0.58, 0.58),
+    tier(7.42, 9.3, half, 0.0),
+    tier(9.3, 9.54, 0.07, 0.07),
+    [[Vec3(0.0, 9.54, 0.0), Vec3(0.0, 9.8, 0.0)]],
+  ])
+  |> surfaces.place_strips(cx, cy, size, spin, tilt)
+}
+
+// A block as two strokes instead of six (bottom and top corners in order round
+// their faces): round the bottom, up the first corner and round the top; then
+// down the second corner, along the bottom to the third, up it, along the top
+// to the fourth, and down it. The second stroke retraces one bottom edge and
+// one top edge. A squat block's short uprights would otherwise each be a
+// stroke given at least a tenth of a second, and several would start in the
+// same tenth and draw in as a burst.
+fn solid(bottom: List(Vec3), top: List(Vec3)) -> List(Strip) {
+  case bottom, top {
+    [b0, b1, b2, b3], [t0, t1, t2, t3] -> [
+      [b0, b1, b2, b3, b0, t0, t1, t2, t3, t0],
+      [t1, b1, b2, t2, t3, b3],
+    ]
+    _, _ -> block(bottom, top)
+  }
+}
+
+// An arched window as one closed stroke: from the sill at bottom-left up its
+// side, over a round arch of radius r, down the other side, and back along the
+// sill. bottom is the middle of the sill; across runs along the wall; the
+// straight sides are tall high.
+fn arch(bottom: Vec3, across: Vec3, r: Float, tall: Float) -> Strip {
+  let up = Vec3(0.0, 1.0, 0.0)
+  let spring = add(bottom, scale(up, tall))
+  let curve =
+    path(12, fn(t) {
+      let a = pi *. { 1.0 -. t }
+      add(spring, add(scale(across, r *. cos(a)), scale(up, r *. sin(a))))
+    })
+  list.flatten([
+    [add(bottom, scale(across, 0.0 -. r))],
+    curve,
+    [add(bottom, scale(across, r)), add(bottom, scale(across, 0.0 -. r))],
+  ])
+}
+
+/// A grizzly bear on all fours, side on at spin 0 (it faces -x): four thick,
+/// short legs with their broad paws first, then the long body sloping down to
+/// the rump, the high shoulder hump that grizzlies have, the heavy head slung
+/// below the hump with its tapering muzzle and nose, the rounded ears, and the
+/// small tail. Each leg has four side lines, so it shows its thickness from the
+/// side as well as the front. 67 strokes.
+pub fn grizzly_strokes(
+  cx: Int,
+  cy: Int,
+  size: Int,
+  spin: Int,
+  tilt: Int,
+) -> List(Stroke) {
+  let leg = fn(x, z, top) {
+    list.append(
+      limb(Vec3(x, top, z), Vec3(x, 0.12, z), 0.27, 0.22, 4),
+      ovoid(Vec3(x -. 0.08, 0.07, z), 0.24, 0.07, 0.19, 1, 2),
+    )
+  }
+  let ear = fn(z) { ovoid(Vec3(-1.02, 1.46, z), 0.1, 0.1, 0.05, 1, 2) }
+  list.flatten([
+    leg(-0.6, -0.3, 0.85),
+    leg(-0.6, 0.3, 0.85),
+    leg(0.6, -0.3, 0.8),
+    leg(0.6, 0.3, 0.8),
+    ellipsoid(
+      Vec3(0.05, 0.98, 0.0),
+      Vec3(1.0, -0.08, 0.0),
+      Vec3(0.04, 0.5, 0.0),
+      Vec3(0.0, 0.0, 0.52),
+      3,
+      3,
+    ),
+    ovoid(Vec3(-0.5, 1.4, 0.0), 0.46, 0.36, 0.42, 2, 3),
+    ovoid(Vec3(-1.12, 1.18, 0.0), 0.33, 0.28, 0.28, 2, 3),
+    ovoid(Vec3(-1.42, 1.06, 0.0), 0.22, 0.14, 0.15, 2, 2),
+    ovoid(Vec3(-1.63, 1.08, 0.0), 0.05, 0.05, 0.07, 1, 2),
+    ear(-0.19),
+    ear(0.19),
+    ovoid(Vec3(1.04, 1.0, 0.0), 0.09, 0.08, 0.08, 1, 2),
+  ])
+  |> surfaces.place_strips(cx, cy, size, spin, tilt)
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 // Two unit vectors perpendicular to d and to each other.

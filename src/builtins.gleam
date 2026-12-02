@@ -308,6 +308,8 @@ fn surface_builtins() -> List(#(String, Value)) {
     stroked("dna", figures.dna_strokes),
     stroked("penrose", figures.penrose_strokes),
     stroked("moai", figures.moai_strokes),
+    stroked("campanile", figures.campanile_strokes),
+    stroked("grizzly", figures.grizzly_strokes),
   ]
 }
 

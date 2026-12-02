@@ -66,4 +66,12 @@ export const all = /* @__PURE__ */ toList([
     "moai",
     "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  moai(Point(0, 0), 400, spin, 10, 0, 40)\n}\n",
   ],
+  [
+    "campanile",
+    "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  campanile(Point(0, 0), 440, spin, 10, 0, 40)\n}\n",
+  ],
+  [
+    "grizzly",
+    "fn draw(shape_slider: Int) -> List(Path) {\n  let spin = shape_slider * 4\n  grizzly(Point(0, 0), 320, spin, 10, 0, 40)\n}\n",
+  ],
 ]);

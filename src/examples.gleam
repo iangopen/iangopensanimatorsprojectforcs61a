@@ -198,4 +198,20 @@ fn branch(p: Point, d: Point, level: Int, depth: Int) -> List(Path) {
 }
 ",
   ),
+  #(
+    "campanile",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let spin = shape_slider * 4
+  campanile(Point(0, 0), 440, spin, 10, 0, 40)
+}
+",
+  ),
+  #(
+    "grizzly",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let spin = shape_slider * 4
+  grizzly(Point(0, 0), 320, spin, 10, 0, 40)
+}
+",
+  ),
 ]
