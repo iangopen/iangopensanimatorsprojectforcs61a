@@ -34,6 +34,20 @@ export const Vec3$Vec3$1 = (value) => value.y;
 export const Vec3$Vec3$z = (value) => value.z;
 export const Vec3$Vec3$2 = (value) => value.z;
 
+export class Stroke extends $CustomType {
+  constructor(points, length) {
+    super();
+    this.points = points;
+    this.length = length;
+  }
+}
+export const Stroke$Stroke = (points, length) => new Stroke(points, length);
+export const Stroke$isStroke = (value) => value instanceof Stroke;
+export const Stroke$Stroke$points = (value) => value.points;
+export const Stroke$Stroke$0 = (value) => value.points;
+export const Stroke$Stroke$length = (value) => value.length;
+export const Stroke$Stroke$1 = (value) => value.length;
+
 /**
  * The last step is not joined back to the first.
  */
@@ -95,6 +109,58 @@ const camera_distance = 4.0;
 const pi = 3.141592653589793;
 
 const tau = 6.283185307179586;
+
+function sub(a, b) {
+  return new Vec3(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function sqrt(x) {
+  let $ = $float.square_root(x);
+  if ($ instanceof Ok) {
+    let root = $[0];
+    return root;
+  } else {
+    return 0.0;
+  }
+}
+
+function length(a) {
+  return sqrt(((a.x * a.x) + (a.y * a.y)) + (a.z * a.z));
+}
+
+function strip_length(strip) {
+  if (strip instanceof $Empty) {
+    return 0.0;
+  } else {
+    let first = strip.head;
+    let rest = strip.tail;
+    return $list.fold(
+      rest,
+      [first, 0.0],
+      (acc, p) => { return [p, acc[1] + length(sub(p, acc[0]))]; },
+    )[1];
+  }
+}
+
+function distinct_runs(points) {
+  let _pipe = $list.fold(
+    points,
+    $List$Empty$const,
+    (kept, p) => {
+      if (kept instanceof $Empty) {
+        return listPrepend(p, kept);
+      } else {
+        let last = kept.head;
+        if (isEqual(last, p)) {
+          return kept;
+        } else {
+          return listPrepend(p, kept);
+        }
+      }
+    },
+  );
+  return $list.reverse(_pipe);
+}
 
 /**
  * Perspective-project p onto the canvas around (cx, cy), flipping y so up is up.
@@ -164,26 +230,8 @@ export function rotate(p, spin, tilt) {
   );
 }
 
-function sub(a, b) {
-  return new Vec3(a.x - b.x, a.y - b.y, a.z - b.z);
-}
-
 function scale(a, k) {
   return new Vec3(a.x * k, a.y * k, a.z * k);
-}
-
-function sqrt(x) {
-  let $ = $float.square_root(x);
-  if ($ instanceof Ok) {
-    let root = $[0];
-    return root;
-  } else {
-    return 0.0;
-  }
-}
-
-function length(a) {
-  return sqrt(((a.x * a.x) + (a.y * a.y)) + (a.z * a.z));
 }
 
 function add(a, b) {
@@ -195,19 +243,15 @@ function componentwise(a, b, f) {
 }
 
 /**
- * The canvas segments of the model edges, centred on (cx, cy), scaled so the
+ * The canvas strokes of the model strips, centred on (cx, cy), scaled so the
  * farthest point is size from the center, rotated by spin and tilt degrees (see
  * rotate), and then turned by the drag camera (see orbit). A size of zero or
- * less draws nothing. A segment whose two ends round to the same
- * canvas point is dropped, because it would draw nothing.
+ * less draws nothing. A point that rounds to the same canvas point as the one
+ * before it is dropped, and a stroke left with fewer than two points is dropped,
+ * because it would draw nothing.
  */
-export function place(edges, cx, cy, size, spin, tilt) {
-  let points = $list.flat_map(
-    edges,
-    (edge) => {
-      return listPrepend(edge[0], listPrepend(edge[1], $List$Empty$const));
-    },
-  );
+export function place_strips(strips, cx, cy, size, spin, tilt) {
+  let points = $list.flatten(strips);
   let $ = size <= 0;
   if ($) {
     return $List$Empty$const;
@@ -247,20 +291,55 @@ export function place(edges, cx, cy, size, spin, tilt) {
         return project(_pipe$2, extent, cx, cy);
       };
       return $list.filter_map(
-        edges,
-        (edge) => {
-          let a = at(edge[0]);
-          let b = at(edge[1]);
-          let $3 = isEqual(a, b);
-          if ($3) {
+        strips,
+        (strip) => {
+          let $3 = distinct_runs($list.map(strip, at));
+          if ($3 instanceof $Empty) {
+            return new Error(undefined);
+          } else if ($3.tail instanceof $Empty) {
             return new Error(undefined);
           } else {
-            return new Ok([a, b]);
+            let placed = $3;
+            return new Ok(new Stroke(placed, k * strip_length(strip)));
           }
         },
       );
     }
   }
+}
+
+/**
+ * The canvas segments of the model edges, placed as place_strips places them.
+ * A segment whose two ends round to the same canvas point is dropped.
+ */
+export function place(edges, cx, cy, size, spin, tilt) {
+  let _pipe = $list.map(
+    edges,
+    (edge) => {
+      return listPrepend(edge[0], listPrepend(edge[1], $List$Empty$const));
+    },
+  );
+  let _pipe$1 = place_strips(_pipe, cx, cy, size, spin, tilt);
+  return $list.filter_map(
+    _pipe$1,
+    (stroke) => {
+      let $ = stroke.points;
+      if ($ instanceof $Empty) {
+        return new Error(undefined);
+      } else {
+        let $1 = $.tail;
+        if ($1 instanceof $Empty) {
+          return new Error(undefined);
+        } else if ($1.tail instanceof $Empty) {
+          let a = $.head;
+          let b = $1.head;
+          return new Ok([a, b]);
+        } else {
+          return new Error(undefined);
+        }
+      }
+    },
+  );
 }
 
 function steps(n) {
@@ -280,110 +359,116 @@ function cross_sections(grid) {
   return $list.map(
     steps(nu),
     (i) => {
-      return $list.filter_map(
+      let section = $list.map(
         steps(nv),
-        (j) => {
-          let $ = j < (nv - 1);
-          if ($) {
-            return new Ok([point(i, j), point(i, j + 1)]);
-          } else if (v_closed) {
-            return new Ok([point(i, j), point(i, 0)]);
-          } else {
-            return new Error(undefined);
-          }
-        },
+        (_capture) => { return point(i, _capture); },
       );
-    },
-  );
-}
-
-function ring_order(nv, u_seam) {
-  if (u_seam instanceof Twisted) {
-    let across = u_seam.across;
-    let _pipe = $list.fold(
-      steps(nv),
-      $List$Empty$const,
-      (order, j) => {
-        let $ = $list.contains(order, j);
-        if ($) {
-          return order;
-        } else {
-          let $1 = (across(j) === j) || $list.contains(order, across(j));
-          if ($1) {
-            return listPrepend(j, order);
-          } else {
-            return listPrepend(across(j), listPrepend(j, order));
-          }
-        }
-      },
-    );
-    return $list.reverse(_pipe);
-  } else {
-    return steps(nv);
-  }
-}
-
-function ring_edges(grid) {
-  let nu = grid.nu;
-  let nv = grid.nv;
-  let u_seam = grid.u_seam;
-  let point = grid.point;
-  return $list.flat_map(
-    ring_order(nv, u_seam),
-    (j) => {
-      return $list.filter_map(
-        steps(nu),
-        (i) => {
-          let $ = i < (nu - 1);
-          if ($) {
-            return new Ok([point(i, j), point(i + 1, j)]);
-          } else if (u_seam instanceof Open) {
-            return new Error(undefined);
-          } else if (u_seam instanceof Closed) {
-            return new Ok([point(i, j), point(0, j)]);
-          } else {
-            let across = u_seam.across;
-            return new Ok([point(i, j), point(0, across(j))]);
-          }
-        },
-      );
-    },
-  );
-}
-
-/**
- * The edges of a grid in draw order: first every ring, then every cross-section.
- * The rings joined by a twisted seam are drawn one after the other. For a Möbius
- * strip this draws its single edge as one unbroken loop.
- */
-export function grid_edges(grid) {
-  return $list.append(ring_edges(grid), $list.flatten(cross_sections(grid)));
-}
-
-/**
- * Like grid_edges, but every other cross-section is drawn backward: cross-section
- * 0 runs from its last step to its first, cross-section 1 from first to last,
- * and so on. This is for a grid whose cross-sections all start at one point and
- * end at another, like a sphere's meridians running pole to pole. Drawn this way
- * the meridians form one unbroken zigzag, with no leap back to the first pole
- * before each one. The first one starts at the pole beside where the last ring
- * ends.
- */
-export function zigzag_edges(grid) {
-  let zigzag = $list.index_map(
-    cross_sections(grid),
-    (section, i) => {
-      let $ = i % 2;
-      if ($ === 0) {
-        return $list.reverse(
-          $list.map(section, (edge) => { return [edge[1], edge[0]]; }),
+      if (v_closed) {
+        return $list.append(
+          section,
+          listPrepend(point(i, 0), $List$Empty$const),
         );
       } else {
         return section;
       }
     },
   );
-  return $list.append(ring_edges(grid), $list.flatten(zigzag));
+}
+
+function ring_groups(nv, u_seam) {
+  if (u_seam instanceof Twisted) {
+    let across = u_seam.across;
+    let _pipe = $list.fold(
+      steps(nv),
+      $List$Empty$const,
+      (groups, j) => {
+        let $ = $list.any(
+          groups,
+          (_capture) => { return $list.contains(_capture, j); },
+        );
+        if ($) {
+          return groups;
+        } else {
+          let $1 = across(j) === j;
+          if ($1) {
+            return listPrepend(listPrepend(j, $List$Empty$const), groups);
+          } else {
+            return listPrepend(
+              listPrepend(j, listPrepend(across(j), $List$Empty$const)),
+              groups,
+            );
+          }
+        }
+      },
+    );
+    return $list.reverse(_pipe);
+  } else {
+    return $list.map(
+      steps(nv),
+      (j) => { return listPrepend(j, $List$Empty$const); },
+    );
+  }
+}
+
+function ring_strips(grid) {
+  let nu = grid.nu;
+  let nv = grid.nv;
+  let u_seam = grid.u_seam;
+  let point = grid.point;
+  let row = (j) => {
+    return $list.map(steps(nu), (_capture) => { return point(_capture, j); });
+  };
+  return $list.map(
+    ring_groups(nv, u_seam),
+    (group) => {
+      let rows = $list.flat_map(group, row);
+      if (u_seam instanceof Open) {
+        return rows;
+      } else if (group instanceof $Empty) {
+        return rows;
+      } else {
+        let first = group.head;
+        return $list.append(
+          rows,
+          listPrepend(point(0, first), $List$Empty$const),
+        );
+      }
+    },
+  );
+}
+
+/**
+ * The strips of a grid in draw order: first every ring, then every
+ * cross-section, each as one strip. Rings joined by a twisted seam are one strip
+ * that runs round both: for a Möbius strip that is its single edge, drawn as one
+ * unbroken loop.
+ */
+export function grid_strips(grid) {
+  return $list.append(ring_strips(grid), cross_sections(grid));
+}
+
+/**
+ * Like grid_strips, but every other cross-section is drawn backward:
+ * cross-section 0 runs from its last step to its first, cross-section 1 from
+ * first to last, and so on. This is for a grid whose cross-sections all start at
+ * one point and end at another, like a sphere's meridians running pole to pole.
+ * Drawn this way each meridian starts where the last one ended, with no leap
+ * back to the first pole before each one. The first one starts at the pole
+ * beside where the last ring ends.
+ */
+export function zigzag_strips(grid) {
+  let zigzag = $list.index_map(
+    cross_sections(grid),
+    (section, i) => {
+      let $ = i % 2;
+      if ($ === 0) {
+        return $list.reverse(section);
+      } else {
+        return section;
+      }
+    },
+  );
+  return $list.append(ring_strips(grid), zigzag);
 }
 
 function fraction(i, n) {
@@ -392,9 +477,10 @@ function fraction(i, n) {
 
 /**
  * A torus lying flat like a ring on a table. Its tube is 0.4 of its large
- * radius. 12 rings of 16 lines, then 16 cross-sections of 12 lines: 384 lines.
+ * radius. 12 rings of 16 lines, then 16 cross-sections of 12 lines: 384 lines
+ * in 28 strokes.
  */
-export function torus_segments(cx, cy, size, spin, tilt) {
+export function torus_strokes(cx, cy, size, spin, tilt) {
   let nu = 16;
   let nv = 12;
   let tube = 0.4;
@@ -410,17 +496,18 @@ export function torus_segments(cx, cy, size, spin, tilt) {
       return new Vec3(r * cos(u), tube * sin(v), r * sin(u));
     },
   );
-  let _pipe$1 = grid_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, spin, tilt);
+  let _pipe$1 = grid_strips(_pipe);
+  return place_strips(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**
  * A Möbius strip lying flat: a band whose width (0.9 of its center circle's
  * radius) makes a half twist on the way round. The band's two sides (rows 0 and
- * 4) are one edge, drawn first as a single loop. 5 rows of 40 lines, then 40
- * cross-sections of 4 lines: 360 lines.
+ * 4) are one edge, drawn first as a single loop of 80 lines. Rows 1 and 3 make a
+ * second loop, and row 2 (the center circle) a third. Then 40 cross-sections of 4
+ * lines: 360 lines in 43 strokes.
  */
-export function mobius_segments(cx, cy, size, spin, tilt) {
+export function mobius_strokes(cx, cy, size, spin, tilt) {
   let nu = 40;
   let nv = 5;
   let half_width = 0.45;
@@ -436,17 +523,18 @@ export function mobius_segments(cx, cy, size, spin, tilt) {
       return new Vec3(r * cos(u), s * sin(u / 2.0), r * sin(u));
     },
   );
-  let _pipe$1 = grid_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, spin, tilt);
+  let _pipe$1 = grid_strips(_pipe);
+  return place_strips(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**
  * A hyperboloid of one sheet standing upright: x² + z² - (y / 1.3)² = 1 for
  * |y| <= 1.3. It is a ruled surface. Through every point run two straight lines
  * that lie wholly on it, so it is drawn as 7 circular rings (24 lines each),
- * then 24 straight rulings of one family, then 24 of the other: 216 lines.
+ * then 24 straight rulings of one family, then 24 of the other: 216 lines in 55
+ * strokes.
  */
-export function hyperboloid_segments(cx, cy, size, spin, tilt) {
+export function hyperboloid_strokes(cx, cy, size, spin, tilt) {
   let n = 24;
   let rows = 7;
   let height = 1.3;
@@ -456,14 +544,12 @@ export function hyperboloid_segments(cx, cy, size, spin, tilt) {
     let r = sqrt(1.0 + (t * t));
     return new Vec3(r * cos(u), height * t, r * sin(u));
   };
-  let rings = $list.flat_map(
+  let rings = $list.map(
     steps(rows),
     (k) => {
       return $list.map(
-        steps(n),
-        (i) => {
-          return [ring_point(i, k), ring_point(remainderInt((i + 1), n), k)];
-        },
+        steps(n + 1),
+        (i) => { return ring_point(remainderInt(i, n), k); },
       );
     },
   );
@@ -476,7 +562,7 @@ export function hyperboloid_segments(cx, cy, size, spin, tilt) {
         sin(u) + ((t * sign) * cos(u)),
       );
     };
-    return [at(-1.0), at(1.0)];
+    return listPrepend(at(-1.0), listPrepend(at(1.0), $List$Empty$const));
   };
   let _pipe = $list.flatten(
     listPrepend(
@@ -490,7 +576,7 @@ export function hyperboloid_segments(cx, cy, size, spin, tilt) {
       ),
     ),
   );
-  return place(_pipe, cx, cy, size, spin, tilt);
+  return place_strips(_pipe, cx, cy, size, spin, tilt);
 }
 
 function klein_bottle(u, v) {
@@ -515,9 +601,10 @@ function klein_bottle(u, v) {
  * passes through its side, because a true Klein bottle cannot sit in 3D without
  * crossing itself. u in [0, π) runs along the bottle and v around its tube. At
  * u = π the tube meets u = 0 reversed (v ↦ π - v), which is the twisted seam.
- * 10 rings of 24 lines, then 24 cross-sections of 10 lines: 480 lines.
+ * 10 rings of 24 lines, then 24 cross-sections of 10 lines: 480 lines. The seam
+ * pairs the rings, so each pair is one loop of 48 lines: 29 strokes in all.
  */
-export function klein_segments(cx, cy, size, spin, tilt) {
+export function klein_strokes(cx, cy, size, spin, tilt) {
   let nu = 24;
   let nv = 10;
   let _pipe = new Grid(
@@ -539,8 +626,8 @@ export function klein_segments(cx, cy, size, spin, tilt) {
       return new Vec3(x, z, y);
     },
   );
-  let _pipe$1 = grid_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, spin, tilt);
+  let _pipe$1 = grid_strips(_pipe);
+  return place_strips(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**
@@ -549,12 +636,13 @@ export function klein_segments(cx, cy, size, spin, tilt) {
  * It is a sphere whose upper half narrows into a ridge running along x and whose
  * lower half narrows into a ridge running along z, so the two ridges cross at
  * right angles like the Gömböc's. 11 rings of 16 lines (the poles' rings vanish),
- * then 16 meridians of 12 lines: 368 lines. The meridians all run between the
- * same two poles, so they are drawn alternately up and down (zigzag_edges). If
+ * then 16 meridians of 12 lines: 368 lines in 27 strokes. The meridians all run
+ * between the same two poles, so they are drawn alternately up and down
+ * (zigzag_strips), each starting where the last one ended. If
  * they all ran top to bottom, the pen would leap the body's full height back to
  * the top before each one, and the draw-in would stutter.
  */
-export function gomboc_segments(cx, cy, size, spin, tilt) {
+export function gomboc_strokes(cx, cy, size, spin, tilt) {
   let nu = 16;
   let nv = 13;
   let pinch = 0.8;
@@ -581,8 +669,8 @@ export function gomboc_segments(cx, cy, size, spin, tilt) {
       return new Vec3((r * cos(phi)) * fx, 0.85 * h, (r * sin(phi)) * fz);
     },
   );
-  let _pipe$1 = zigzag_edges(_pipe);
-  return place(_pipe$1, cx, cy, size, spin, tilt);
+  let _pipe$1 = zigzag_strips(_pipe);
+  return place_strips(_pipe$1, cx, cy, size, spin, tilt);
 }
 
 /**

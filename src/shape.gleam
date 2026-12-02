@@ -11,6 +11,9 @@ pub type Point {
 
 pub type Shape {
   Line(start: Point, end: Point)
+  /// One continuous stroke through every point in order. Its Path reveals it at a
+  /// steady pen speed (by length) across the Path's single start..end window.
+  Polyline(points: List(Point))
 }
 
 pub type Path {

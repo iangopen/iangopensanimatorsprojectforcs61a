@@ -15,7 +15,7 @@ import {
 } from "./gleam.mjs";
 import * as $limits from "./limits.mjs";
 import * as $shape from "./shape.mjs";
-import { Line, Path, Point } from "./shape.mjs";
+import { Line, Path, Point, Polyline } from "./shape.mjs";
 
 function to_point(v) {
   if (v instanceof VData) {
@@ -59,9 +59,18 @@ function to_shape(v) {
     } else {
       let $1 = $.tail;
       if ($1 instanceof $Empty) {
-        return new Error(
-          new BadDrawing("a Path's shape must be a recognized shape"),
-        );
+        let $2 = $.head;
+        if ($2 instanceof VList && v.tag === "Polyline") {
+          let points = $2[0];
+          return $result.try$(
+            $list.try_map(points, to_point),
+            (pts) => { return new Ok(new Polyline(pts)); },
+          );
+        } else {
+          return new Error(
+            new BadDrawing("a Path's shape must be a recognized shape"),
+          );
+        }
       } else if ($1.tail instanceof $Empty && v.tag === "Line") {
         let start = $.head;
         let end = $1.head;

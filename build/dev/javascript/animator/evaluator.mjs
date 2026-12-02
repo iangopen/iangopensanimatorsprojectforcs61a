@@ -337,17 +337,20 @@ export const constructors = /* @__PURE__ */ listPrepend(
       ),
     ],
     listPrepend(
-      [
-        "Path",
-        /* @__PURE__ */ listPrepend(
-          "shape",
-          listPrepend(
-            "start",
-            listPrepend("end", listPrepend("thickness", $List$Empty$const)),
+      ["Polyline", /* @__PURE__ */ listPrepend("points", $List$Empty$const)],
+      listPrepend(
+        [
+          "Path",
+          /* @__PURE__ */ listPrepend(
+            "shape",
+            listPrepend(
+              "start",
+              listPrepend("end", listPrepend("thickness", $List$Empty$const)),
+            ),
           ),
-        ),
-      ],
-      $List$Empty$const,
+        ],
+        $List$Empty$const,
+      ),
     ),
   ),
 );

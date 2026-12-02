@@ -131,10 +131,16 @@ function functions() {
           ),
           listPrepend(
             new RefEntry(
-              "Path(shape, start: Int, end: Int, thickness: Int)",
-              "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
+              "Polyline(points: List(Point))",
+              "one continuous stroke through the points, drawn in at a steady speed",
             ),
-            $List$Empty$const,
+            listPrepend(
+              new RefEntry(
+                "Path(shape, start: Int, end: Int, thickness: Int)",
+                "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
+              ),
+              $List$Empty$const,
+            ),
           ),
         ),
       ),

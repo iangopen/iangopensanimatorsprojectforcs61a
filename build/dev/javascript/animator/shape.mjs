@@ -29,6 +29,21 @@ export const Shape$Line$0 = (value) => value.start;
 export const Shape$Line$end = (value) => value.end;
 export const Shape$Line$1 = (value) => value.end;
 
+/**
+ * One continuous stroke through every point in order. Its Path reveals it at a
+ * steady pen speed (by length) across the Path's single start..end window.
+ */
+export class Polyline extends $CustomType {
+  constructor(points) {
+    super();
+    this.points = points;
+  }
+}
+export const Shape$Polyline = (points) => new Polyline(points);
+export const Shape$isPolyline = (value) => value instanceof Polyline;
+export const Shape$Polyline$points = (value) => value.points;
+export const Shape$Polyline$0 = (value) => value.points;
+
 export class Path extends $CustomType {
   constructor(shape, start, end, thickness) {
     super();

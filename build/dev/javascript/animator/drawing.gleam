@@ -9,7 +9,7 @@ import gleam/int
 import gleam/list
 import gleam/result
 import limits
-import shape.{type Path, type Point, type Shape, Line, Path, Point}
+import shape.{type Path, type Point, type Shape, Line, Path, Point, Polyline}
 
 /// Call the program's draw function on shape_slider, returning its list of
 /// paths or the evaluation error, so the app can show failures.
@@ -52,6 +52,10 @@ fn to_shape(v: Value) -> Result(Shape, EvalError) {
       use a <- result.try(to_point(start))
       use b <- result.try(to_point(end))
       Ok(Line(a, b))
+    }
+    VData("Polyline", [VList(points)]) -> {
+      use pts <- result.try(list.try_map(points, to_point))
+      Ok(Polyline(pts))
     }
     _ -> Error(BadDrawing("a Path's shape must be a recognized shape"))
   }

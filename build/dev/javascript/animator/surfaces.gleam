@@ -2,11 +2,13 @@
 ////
 //// Every surface is built the same way:
 ////
-//// 1. Its shape produces a list of 3D edges in its own model space, with y up.
-////    Most shapes are a parametric Grid that maps grid steps (i, j) to 3D points
-////    (grid_edges joins neighbouring points); the hyperboloid and pentomino list
-////    their edges directly.
-//// 2. place centres those edges on the origin and scales them so that the
+//// 1. Its shape produces a list of 3D strips in its own model space, with y up.
+////    A strip is a run of points drawn as one continuous stroke: a ring, a
+////    cross-section, a ruling, or the Möbius strip's edge loop. Most shapes are a
+////    parametric Grid that maps grid steps (i, j) to 3D points (grid_strips turns
+////    its rows and columns into strips); the hyperboloid lists its strips directly.
+////    The pentomino lists its cube edges, each a separate line.
+//// 2. place_strips centres those strips on the origin and scales them so that the
 ////    farthest point is size away, so size means the same thing for every surface:
 ////    its outer radius on the canvas.
 //// 3. Each point is rotated by the code's spin and tilt (rotate), then by the
@@ -14,7 +16,8 @@
 ////    to the canvas's integer coordinates, and offset by the surface's center.
 ////
 //// The draw language only has integers, so all of this runs in Gleam with floats;
-//// builtins.gleam turns the resulting segments into ordinary Path values.
+//// builtins.gleam turns each resulting Stroke into one Path(Polyline(...)), and each
+//// pentomino segment into one Path(Line(...)).
 
 import camera
 import gleam/float
@@ -38,6 +41,17 @@ pub type Segment =
 pub type Edge =
   #(Vec3, Vec3)
 
+/// A run of model points joined in order, drawn as one continuous stroke.
+pub type Strip =
+  List(Vec3)
+
+/// A placed strip: its projected canvas points, and its length in model space
+/// once scaled to size. The length ignores spin, tilt, and the camera, so a
+/// stroke's share of the draw-in time doesn't change as the surface turns.
+pub type Stroke {
+  Stroke(points: List(Point2), length: Float)
+}
+
 /// How a grid's u direction closes up after its last step.
 pub type Seam {
   /// The last step is not joined back to the first.
@@ -52,7 +66,7 @@ pub type Seam {
 
 /// A parametric surface sampled on an nu by nv grid. point(i, j) is the model
 /// point at step i of the u parameter and step j of the v parameter. A ring is
-/// the line along u at a fixed j, and a cross-section is the line along v at a
+/// the strip along u at a fixed j, and a cross-section is the strip along v at a
 /// fixed i.
 pub type Grid {
   Grid(
@@ -80,20 +94,21 @@ fn sin(x: Float) -> Float
 @external(javascript, "./surfaces_ffi.mjs", "cos")
 fn cos(x: Float) -> Float
 
-/// The canvas segments of the model edges, centred on (cx, cy), scaled so the
+/// The canvas strokes of the model strips, centred on (cx, cy), scaled so the
 /// farthest point is size from the center, rotated by spin and tilt degrees (see
 /// rotate), and then turned by the drag camera (see orbit). A size of zero or
-/// less draws nothing. A segment whose two ends round to the same
-/// canvas point is dropped, because it would draw nothing.
-pub fn place(
-  edges: List(Edge),
+/// less draws nothing. A point that rounds to the same canvas point as the one
+/// before it is dropped, and a stroke left with fewer than two points is dropped,
+/// because it would draw nothing.
+pub fn place_strips(
+  strips: List(Strip),
   cx: Int,
   cy: Int,
   size: Int,
   spin: Int,
   tilt: Int,
-) -> List(Segment) {
-  let points = list.flat_map(edges, fn(edge) { [edge.0, edge.1] })
+) -> List(Stroke) {
+  let points = list.flatten(strips)
   case size <= 0, points {
     True, _ | _, [] -> []
     False, [first, ..] -> {
@@ -116,17 +131,58 @@ pub fn place(
             |> orbit(yaw, pitch)
             |> project(extent, cx, cy)
           }
-          list.filter_map(edges, fn(edge) {
-            let a = at(edge.0)
-            let b = at(edge.1)
-            case a == b {
-              True -> Error(Nil)
-              False -> Ok(#(a, b))
+          list.filter_map(strips, fn(strip) {
+            case distinct_runs(list.map(strip, at)) {
+              [_, _, ..] as placed ->
+                Ok(Stroke(placed, k *. strip_length(strip)))
+              _ -> Error(Nil)
             }
           })
         }
       }
     }
+  }
+}
+
+/// The canvas segments of the model edges, placed as place_strips places them.
+/// A segment whose two ends round to the same canvas point is dropped.
+pub fn place(
+  edges: List(Edge),
+  cx: Int,
+  cy: Int,
+  size: Int,
+  spin: Int,
+  tilt: Int,
+) -> List(Segment) {
+  list.map(edges, fn(edge) { [edge.0, edge.1] })
+  |> place_strips(cx, cy, size, spin, tilt)
+  |> list.filter_map(fn(stroke) {
+    case stroke.points {
+      [a, b] -> Ok(#(a, b))
+      _ -> Error(Nil)
+    }
+  })
+}
+
+// The points with each run of equal neighbours kept once.
+fn distinct_runs(points: List(Point2)) -> List(Point2) {
+  list.fold(points, [], fn(kept, p) {
+    case kept {
+      [last, ..] if last == p -> kept
+      _ -> [p, ..kept]
+    }
+  })
+  |> list.reverse
+}
+
+// The total length of a strip's joins, in model units.
+fn strip_length(strip: Strip) -> Float {
+  case strip {
+    [first, ..rest] ->
+      list.fold(rest, #(first, 0.0), fn(acc, p) {
+        #(p, acc.1 +. length(sub(p, acc.0)))
+      }).1
+    [] -> 0.0
   }
 }
 
@@ -180,95 +236,97 @@ pub fn project(p: Vec3, extent: Float, cx: Int, cy: Int) -> Point2 {
 
 // ── Grids ─────────────────────────────────────────────────────────────────────
 
-/// The edges of a grid in draw order: first every ring, then every cross-section.
-/// The rings joined by a twisted seam are drawn one after the other. For a Möbius
-/// strip this draws its single edge as one unbroken loop.
-pub fn grid_edges(grid: Grid) -> List(Edge) {
-  list.append(ring_edges(grid), list.flatten(cross_sections(grid)))
+/// The strips of a grid in draw order: first every ring, then every
+/// cross-section, each as one strip. Rings joined by a twisted seam are one strip
+/// that runs round both: for a Möbius strip that is its single edge, drawn as one
+/// unbroken loop.
+pub fn grid_strips(grid: Grid) -> List(Strip) {
+  list.append(ring_strips(grid), cross_sections(grid))
 }
 
-/// Like grid_edges, but every other cross-section is drawn backward: cross-section
-/// 0 runs from its last step to its first, cross-section 1 from first to last,
-/// and so on. This is for a grid whose cross-sections all start at one point and
-/// end at another, like a sphere's meridians running pole to pole. Drawn this way
-/// the meridians form one unbroken zigzag, with no leap back to the first pole
-/// before each one. The first one starts at the pole beside where the last ring
-/// ends.
-pub fn zigzag_edges(grid: Grid) -> List(Edge) {
+/// Like grid_strips, but every other cross-section is drawn backward:
+/// cross-section 0 runs from its last step to its first, cross-section 1 from
+/// first to last, and so on. This is for a grid whose cross-sections all start at
+/// one point and end at another, like a sphere's meridians running pole to pole.
+/// Drawn this way each meridian starts where the last one ended, with no leap
+/// back to the first pole before each one. The first one starts at the pole
+/// beside where the last ring ends.
+pub fn zigzag_strips(grid: Grid) -> List(Strip) {
   let zigzag =
     list.index_map(cross_sections(grid), fn(section, i) {
       case i % 2 {
-        0 -> list.reverse(list.map(section, fn(edge) { #(edge.1, edge.0) }))
+        0 -> list.reverse(section)
         _ -> section
       }
     })
-  list.append(ring_edges(grid), list.flatten(zigzag))
+  list.append(ring_strips(grid), zigzag)
 }
 
-// Every ring's edges, in ring_order.
-fn ring_edges(grid: Grid) -> List(Edge) {
+// Every ring as a strip, in the order ring_groups gives. A closed ring returns to
+// its first point. A twisted group runs along each of its rings in turn, crossing
+// the seam from one to the next, and back across it to where it began.
+fn ring_strips(grid: Grid) -> List(Strip) {
   let Grid(nu, nv, u_seam, _, point) = grid
-  list.flat_map(ring_order(nv, u_seam), fn(j) {
-    list.filter_map(steps(nu), fn(i) {
-      case i < nu - 1, u_seam {
-        True, _ -> Ok(#(point(i, j), point(i + 1, j)))
-        False, Open -> Error(Nil)
-        False, Closed -> Ok(#(point(i, j), point(0, j)))
-        False, Twisted(across) -> Ok(#(point(i, j), point(0, across(j))))
-      }
-    })
+  let row = fn(j) { list.map(steps(nu), point(_, j)) }
+  list.map(ring_groups(nv, u_seam), fn(group) {
+    let rows = list.flat_map(group, row)
+    case u_seam, group {
+      Open, _ | _, [] -> rows
+      _, [first, ..] -> list.append(rows, [point(0, first)])
+    }
   })
 }
 
-// Each cross-section's edges, from step 0 of v to its last step.
-fn cross_sections(grid: Grid) -> List(List(Edge)) {
+// Each cross-section as a strip, from step 0 of v to its last step, and back to
+// step 0 if v is closed.
+fn cross_sections(grid: Grid) -> List(Strip) {
   let Grid(nu, nv, _, v_closed, point) = grid
   list.map(steps(nu), fn(i) {
-    list.filter_map(steps(nv), fn(j) {
-      case j < nv - 1, v_closed {
-        True, _ -> Ok(#(point(i, j), point(i, j + 1)))
-        False, True -> Ok(#(point(i, j), point(i, 0)))
-        False, False -> Error(Nil)
-      }
-    })
+    let section = list.map(steps(nv), point(i, _))
+    case v_closed {
+      True -> list.append(section, [point(i, 0)])
+      False -> section
+    }
   })
 }
 
-// The order rings are drawn in: 0, 1, 2, ..., except that a twisted seam's
-// partner ring is drawn straight after its ring.
-fn ring_order(nv: Int, u_seam: Seam) -> List(Int) {
+// The rings in draw order, grouped into the ones drawn as one strip: [0], [1],
+// [2], ..., except that a twisted seam's partner ring joins its ring's group,
+// [j, across(j)], and is not drawn again.
+fn ring_groups(nv: Int, u_seam: Seam) -> List(List(Int)) {
   case u_seam {
     Twisted(across) ->
-      list.fold(steps(nv), [], fn(order, j) {
-        case list.contains(order, j) {
-          True -> order
+      list.fold(steps(nv), [], fn(groups, j) {
+        case list.any(groups, list.contains(_, j)) {
+          True -> groups
           False ->
-            case across(j) == j || list.contains(order, across(j)) {
-              True -> [j, ..order]
-              False -> [across(j), j, ..order]
+            case across(j) == j {
+              True -> [[j], ..groups]
+              False -> [[j, across(j)], ..groups]
             }
         }
       })
       |> list.reverse
-    _ -> steps(nv)
+    _ -> list.map(steps(nv), fn(j) { [j] })
   }
 }
 
 // ── The surfaces ──────────────────────────────────────────────────────────────
 //
-// Each takes (cx, cy, size, spin, tilt) and returns its placed segments. The line
-// counts are kept to a few hundred, so a scene with every surface stays far below
-// the evaluator's step and path limits.
+// Each takes (cx, cy, size, spin, tilt) and returns its placed strokes (the
+// pentomino, its segments). The line counts are kept to a few hundred, so a scene
+// with every surface stays far below the evaluator's step and path limits.
 
 /// A torus lying flat like a ring on a table. Its tube is 0.4 of its large
-/// radius. 12 rings of 16 lines, then 16 cross-sections of 12 lines: 384 lines.
-pub fn torus_segments(
+/// radius. 12 rings of 16 lines, then 16 cross-sections of 12 lines: 384 lines
+/// in 28 strokes.
+pub fn torus_strokes(
   cx: Int,
   cy: Int,
   size: Int,
   spin: Int,
   tilt: Int,
-) -> List(Segment) {
+) -> List(Stroke) {
   let nu = 16
   let nv = 12
   let tube = 0.4
@@ -278,21 +336,22 @@ pub fn torus_segments(
     let r = 1.0 +. tube *. cos(v)
     Vec3(r *. cos(u), tube *. sin(v), r *. sin(u))
   })
-  |> grid_edges
-  |> place(cx, cy, size, spin, tilt)
+  |> grid_strips
+  |> place_strips(cx, cy, size, spin, tilt)
 }
 
 /// A Möbius strip lying flat: a band whose width (0.9 of its center circle's
 /// radius) makes a half twist on the way round. The band's two sides (rows 0 and
-/// 4) are one edge, drawn first as a single loop. 5 rows of 40 lines, then 40
-/// cross-sections of 4 lines: 360 lines.
-pub fn mobius_segments(
+/// 4) are one edge, drawn first as a single loop of 80 lines. Rows 1 and 3 make a
+/// second loop, and row 2 (the center circle) a third. Then 40 cross-sections of 4
+/// lines: 360 lines in 43 strokes.
+pub fn mobius_strokes(
   cx: Int,
   cy: Int,
   size: Int,
   spin: Int,
   tilt: Int,
-) -> List(Segment) {
+) -> List(Stroke) {
   let nu = 40
   let nv = 5
   let half_width = 0.45
@@ -302,21 +361,22 @@ pub fn mobius_segments(
     let r = 1.0 +. s *. cos(u /. 2.0)
     Vec3(r *. cos(u), s *. sin(u /. 2.0), r *. sin(u))
   })
-  |> grid_edges
-  |> place(cx, cy, size, spin, tilt)
+  |> grid_strips
+  |> place_strips(cx, cy, size, spin, tilt)
 }
 
 /// A hyperboloid of one sheet standing upright: x² + z² - (y / 1.3)² = 1 for
 /// |y| <= 1.3. It is a ruled surface. Through every point run two straight lines
 /// that lie wholly on it, so it is drawn as 7 circular rings (24 lines each),
-/// then 24 straight rulings of one family, then 24 of the other: 216 lines.
-pub fn hyperboloid_segments(
+/// then 24 straight rulings of one family, then 24 of the other: 216 lines in 55
+/// strokes.
+pub fn hyperboloid_strokes(
   cx: Int,
   cy: Int,
   size: Int,
   spin: Int,
   tilt: Int,
-) -> List(Segment) {
+) -> List(Stroke) {
   let n = 24
   let rows = 7
   let height = 1.3
@@ -326,11 +386,10 @@ pub fn hyperboloid_segments(
     let r = sqrt(1.0 +. t *. t)
     Vec3(r *. cos(u), height *. t, r *. sin(u))
   }
+  // Each ring returns to its first point.
   let rings =
-    list.flat_map(steps(rows), fn(k) {
-      list.map(steps(n), fn(i) {
-        #(ring_point(i, k), ring_point({ i + 1 } % n, k))
-      })
+    list.map(steps(rows), fn(k) {
+      list.map(steps(n + 1), fn(i) { ring_point(i % n, k) })
     })
   // The ruling through the waist point at angle u, in direction ±(-sin u, 1, cos u),
   // runs from t = -1 to t = 1: (cos u - t·sign·sin u, height·t, sin u + t·sign·cos u).
@@ -343,14 +402,14 @@ pub fn hyperboloid_segments(
         sin(u) +. t *. sign *. cos(u),
       )
     }
-    #(at(-1.0), at(1.0))
+    [at(-1.0), at(1.0)]
   }
   list.flatten([
     rings,
     list.map(steps(n), ruling(1.0, _)),
     list.map(steps(n), ruling(-1.0, _)),
   ])
-  |> place(cx, cy, size, spin, tilt)
+  |> place_strips(cx, cy, size, spin, tilt)
 }
 
 /// A Klein bottle in its classic bottle shape, lying on its side. This is the
@@ -358,14 +417,15 @@ pub fn hyperboloid_segments(
 /// passes through its side, because a true Klein bottle cannot sit in 3D without
 /// crossing itself. u in [0, π) runs along the bottle and v around its tube. At
 /// u = π the tube meets u = 0 reversed (v ↦ π - v), which is the twisted seam.
-/// 10 rings of 24 lines, then 24 cross-sections of 10 lines: 480 lines.
-pub fn klein_segments(
+/// 10 rings of 24 lines, then 24 cross-sections of 10 lines: 480 lines. The seam
+/// pairs the rings, so each pair is one loop of 48 lines: 29 strokes in all.
+pub fn klein_strokes(
   cx: Int,
   cy: Int,
   size: Int,
   spin: Int,
   tilt: Int,
-) -> List(Segment) {
+) -> List(Stroke) {
   let nu = 24
   let nv = 10
   Grid(nu, nv, Twisted(fn(j) { { nv / 2 - j + nv } % nv }), True, fn(i, j) {
@@ -377,8 +437,8 @@ pub fn klein_segments(
     let #(x, y, z) = klein_bottle(u, v)
     Vec3(x, z, y)
   })
-  |> grid_edges
-  |> place(cx, cy, size, spin, tilt)
+  |> grid_strips
+  |> place_strips(cx, cy, size, spin, tilt)
 }
 
 // The bottle-shaped Klein bottle, as an (x, y, z) triple whose outline lies in the
@@ -457,17 +517,18 @@ fn klein_bottle(u: Float, v: Float) -> #(Float, Float, Float) {
 /// It is a sphere whose upper half narrows into a ridge running along x and whose
 /// lower half narrows into a ridge running along z, so the two ridges cross at
 /// right angles like the Gömböc's. 11 rings of 16 lines (the poles' rings vanish),
-/// then 16 meridians of 12 lines: 368 lines. The meridians all run between the
-/// same two poles, so they are drawn alternately up and down (zigzag_edges). If
+/// then 16 meridians of 12 lines: 368 lines in 27 strokes. The meridians all run
+/// between the same two poles, so they are drawn alternately up and down
+/// (zigzag_strips), each starting where the last one ended. If
 /// they all ran top to bottom, the pen would leap the body's full height back to
 /// the top before each one, and the draw-in would stutter.
-pub fn gomboc_segments(
+pub fn gomboc_strokes(
   cx: Int,
   cy: Int,
   size: Int,
   spin: Int,
   tilt: Int,
-) -> List(Segment) {
+) -> List(Stroke) {
   let nu = 16
   let nv = 13
   let pinch = 0.8
@@ -482,8 +543,8 @@ pub fn gomboc_segments(
     }
     Vec3(r *. cos(phi) *. fx, 0.85 *. h, r *. sin(phi) *. fz)
   })
-  |> zigzag_edges
-  |> place(cx, cy, size, spin, tilt)
+  |> zigzag_strips
+  |> place_strips(cx, cy, size, spin, tilt)
 }
 
 /// The F pentomino as a solid of five unit cubes lying flat. These are the cube

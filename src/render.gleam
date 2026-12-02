@@ -1,6 +1,6 @@
 //// Convert each shape into a list of points called a RenderPath.
 
-import shape.{type Path, type Point, Line}
+import shape.{type Path, type Point, Line, Polyline}
 
 /// One path as canvas.mjs setDrawing consumes it (field by field): the
 /// polyline, stroke colour/width, and the start and end times (in tenths of a second)
@@ -41,5 +41,7 @@ pub fn render_path(path: Path, color: String) -> RenderPath {
   case path.shape {
     Line(a, b) ->
       RenderPath([a, b], path.thickness, color, path.start, path.end)
+    Polyline(points) ->
+      RenderPath(points, path.thickness, color, path.start, path.end)
   }
 }

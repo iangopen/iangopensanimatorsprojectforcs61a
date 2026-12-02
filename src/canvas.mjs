@@ -12,7 +12,7 @@
 
 let canvas = null;
 let ctx = null;
-// { paths: [{ pts: Float64Array [x0,y0,...], thickness, color, start, end }] }
+// { paths: [{ pts: Float64Array [x0,y0,...], cum, thickness, color, start, end }] }
 let drawing = null;
 let rate = 1; // a multiple of normal speed; negative plays the drawing backward
 let clock = 0; // the drawing's time, in tenths of a second, in [0, endClock]
@@ -33,8 +33,10 @@ export function setDrawing(pathList) {
   for (const p of pathList) {
     const flat = [];
     for (const q of p.points) flat.push(q.x, q.y);
+    const pts = new Float64Array(flat);
     paths.push({
-      pts: new Float64Array(flat),
+      pts,
+      cum: cumulativeLengths(pts),
       thickness: p.thickness,
       color: p.color,
       start: p.start,
@@ -162,19 +164,47 @@ function clamp(x, lo, hi) {
   return x < lo ? lo : x > hi ? hi : x;
 }
 
+// For a polyline of three or more points, the length along it to each point
+// (cum[0] = 0, cum[last] = its whole length), so drawUpToU can reveal it at a
+// steady pen speed. A Line (two points) and a polyline with no length get null,
+// and are revealed by segment exactly as before.
+function cumulativeLengths(pts) {
+  const count = pts.length / 2;
+  if (count < 3) return null;
+  const cum = new Float64Array(count);
+  for (let i = 1; i < count; i++) {
+    const dx = pts[2 * i] - pts[2 * i - 2];
+    const dy = pts[2 * i + 1] - pts[2 * i - 1];
+    cum[i] = cum[i - 1] + Math.hypot(dx, dy);
+  }
+  return cum[count - 1] > 0 ? cum : null;
+}
+
 // Stroke the first `u` fraction of a path's polyline, interpolating the final
 // partial segment so the curve reveals smoothly rather than a vertex at a time.
+// A path with cumulative lengths reveals the first `u` of its length, so a long
+// segment takes longer to draw than a short one and the pen moves at one speed.
 function drawUpToU(p, u) {
   const pts = p.pts;
   const count = pts.length / 2;
   if (count < 2) return;
   const segs = count - 1;
-  const f = u * segs;
-  const k = Math.min(segs, Math.floor(f));
+  let k;
+  let frac;
+  if (p.cum) {
+    const cum = p.cum;
+    const target = u * cum[segs];
+    k = 0;
+    while (k < segs && cum[k + 1] <= target) k++;
+    frac = k < segs ? (target - cum[k]) / (cum[k + 1] - cum[k]) : 0;
+  } else {
+    const f = u * segs;
+    k = Math.min(segs, Math.floor(f));
+    frac = f - k;
+  }
   ctx.beginPath();
   ctx.moveTo(pts[0], pts[1]);
   for (let i = 1; i <= k; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
-  const frac = f - k;
   if (k < segs && frac > 0) {
     const ax = pts[2 * k];
     const ay = pts[2 * k + 1];
@@ -186,4 +216,3 @@ function drawUpToU(p, u) {
   ctx.strokeStyle = p.color;
   ctx.stroke();
 }
-

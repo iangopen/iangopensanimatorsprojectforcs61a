@@ -15,15 +15,12 @@ import {
   List$Empty$const as $List$Empty$const,
   prepend as listPrepend,
   remainderInt,
+  divideFloat,
   divideInt,
 } from "./gleam.mjs";
 import * as $limits from "./limits.mjs";
 import * as $mutable_dict from "./mutable_dict.mjs";
 import * as $surfaces from "./surfaces.mjs";
-
-function expects(name, what) {
-  return new Error(new TypeError((name + " expects ") + what));
-}
 
 function timed_paths(segments, start, end) {
   let n = $list.length(segments);
@@ -65,7 +62,11 @@ function timed_paths(segments, start, end) {
   );
 }
 
-function run_surface(name, segments, args) {
+function expects(name, what) {
+  return new Error(new TypeError((name + " expects ") + what));
+}
+
+function with_surface_args(name, args, draw) {
   if (args instanceof $Empty) {
     return expects(
       name,
@@ -145,11 +146,7 @@ function run_surface(name, segments, args) {
                                   let cx = $13[0];
                                   let cy = $14[0];
                                   return new Ok(
-                                    timed_paths(
-                                      segments(cx, cy, size, spin, tilt),
-                                      start,
-                                      end,
-                                    ),
+                                    draw(cx, cy, size, spin, tilt, start, end),
                                   );
                                 } else {
                                   return expects(
@@ -219,6 +216,16 @@ function run_surface(name, segments, args) {
   }
 }
 
+function run_surface(name, segments, args) {
+  return with_surface_args(
+    name,
+    args,
+    (cx, cy, size, spin, tilt, start, end) => {
+      return timed_paths(segments(cx, cy, size, spin, tilt), start, end);
+    },
+  );
+}
+
 function builtin(name, num_args, run) {
   return [name, new VFunc(new Builtin(name, num_args, run))];
 }
@@ -231,15 +238,127 @@ function surface(name, segments) {
   );
 }
 
+function timed_strokes(strokes, start, end) {
+  $limits.charge(
+    $list.fold(
+      strokes,
+      0,
+      (n, stroke) => { return n + $list.length(stroke.points); },
+    ),
+  );
+  let total = $list.fold(
+    strokes,
+    0.0,
+    (t, stroke) => { return t + stroke.length; },
+  );
+  let span = end - start;
+  let time = (before) => {
+    let $ = total > 0.0;
+    let $1 = before >= total;
+    if ($) {
+      if ($1) {
+        return end;
+      } else {
+        return start + $float.truncate(
+          divideFloat(($int.to_float(span) * before), total),
+        );
+      }
+    } else {
+      return start;
+    }
+  };
+  let point = (p) => {
+    return new VData(
+      "Point",
+      listPrepend(
+        new VInt(p[0]),
+        listPrepend(new VInt(p[1]), $List$Empty$const),
+      ),
+    );
+  };
+  let $ = $list.map_fold(
+    strokes,
+    0.0,
+    (before, stroke) => {
+      let after = before + stroke.length;
+      let _block;
+      let $2 = time(before);
+      let $3 = time(after);
+      {
+        let from = $2;
+        let to = $3;
+        if (((span > 0) && (to <= from)) && (from < end)) {
+          _block = [from, from + 1];
+        } else {
+          let from$1 = $2;
+          let to$1 = $3;
+          if ((span > 0) && (to$1 <= from$1)) {
+            _block = [end - 1, end];
+          } else {
+            let from$2 = $2;
+            let to$2 = $3;
+            _block = [from$2, to$2];
+          }
+        }
+      }
+      let $1 = _block;
+      let from = $1[0];
+      let to = $1[1];
+      return [
+        after,
+        new VData(
+          "Path",
+          listPrepend(
+            new VData(
+              "Polyline",
+              listPrepend(
+                new VList($list.map(stroke.points, point)),
+                $List$Empty$const,
+              ),
+            ),
+            listPrepend(
+              new VInt(from),
+              listPrepend(
+                new VInt(to),
+                listPrepend(new VInt(2), $List$Empty$const),
+              ),
+            ),
+          ),
+        ),
+      ];
+    },
+  );
+  let paths = $[1];
+  return new VList(paths);
+}
+
+function run_strokes(name, strokes, args) {
+  return with_surface_args(
+    name,
+    args,
+    (cx, cy, size, spin, tilt, start, end) => {
+      return timed_strokes(strokes(cx, cy, size, spin, tilt), start, end);
+    },
+  );
+}
+
+function stroked(name, strokes) {
+  return builtin(
+    name,
+    6,
+    (args) => { return run_strokes(name, strokes, args); },
+  );
+}
+
 function surface_builtins() {
   return listPrepend(
-    surface("mobius", $surfaces.mobius_segments),
+    stroked("mobius", $surfaces.mobius_strokes),
     listPrepend(
-      surface("hyperboloid", $surfaces.hyperboloid_segments),
+      stroked("hyperboloid", $surfaces.hyperboloid_strokes),
       listPrepend(
-        surface("klein", $surfaces.klein_segments),
+        stroked("klein", $surfaces.klein_strokes),
         listPrepend(
-          surface("gomboc", $surfaces.gomboc_segments),
+          stroked("gomboc", $surfaces.gomboc_strokes),
           listPrepend(
             surface("pentomino", $surfaces.pentomino_segments),
             $List$Empty$const,
@@ -455,7 +574,7 @@ function constructors() {
 }
 
 function builtin_torus(args) {
-  return run_surface("torus", $surfaces.torus_segments, args);
+  return run_strokes("torus", $surfaces.torus_strokes, args);
 }
 
 function int_cmp(name, op) {

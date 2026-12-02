@@ -81,6 +81,10 @@ fn functions() -> List(RefEntry) {
     ),
     RefEntry("Line(start: Point, end: Point)", "a straight-line shape"),
     RefEntry(
+      "Polyline(points: List(Point))",
+      "one continuous stroke through the points, drawn in at a steady speed",
+    ),
+    RefEntry(
       "Path(shape, start: Int, end: Int, thickness: Int)",
       "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",
     ),

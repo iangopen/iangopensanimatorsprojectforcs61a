@@ -286,17 +286,18 @@ fn value_equal_lists(
 // Every surface built-in takes the same arguments, so they are interchangeable:
 // its center Point, a size (its outer radius), a spin about the vertical axis and
 // a tilt toward the viewer (both in degrees), and the start and end times of the
-// window its wireframe draws in. The 3D math is in
-// surfaces.gleam; these turn its segments into ordinary Paths, so a surface
+// window its wireframe draws in. The 3D math is in surfaces.gleam; these turn
+// its strokes into ordinary Paths, one Path(Polyline(...)) per continuous strip
+// (the pentomino's cube edges are one Path(Line(...)) each), so a surface
 // combines with the rest of the language like any other List(Path).
 
 // The surfaces after torus, each registered the same way.
 fn surface_builtins() -> List(#(String, Value)) {
   [
-    surface("mobius", surfaces.mobius_segments),
-    surface("hyperboloid", surfaces.hyperboloid_segments),
-    surface("klein", surfaces.klein_segments),
-    surface("gomboc", surfaces.gomboc_segments),
+    stroked("mobius", surfaces.mobius_strokes),
+    stroked("hyperboloid", surfaces.hyperboloid_strokes),
+    stroked("klein", surfaces.klein_strokes),
+    stroked("gomboc", surfaces.gomboc_strokes),
     surface("pentomino", surfaces.pentomino_segments),
   ]
 }
@@ -304,7 +305,7 @@ fn surface_builtins() -> List(#(String, Value)) {
 // torus(center, size, spin, tilt, start, end): a torus whose outer radius is
 // size.
 fn builtin_torus(args: List(Value)) -> Result(Value, EvalError) {
-  run_surface("torus", surfaces.torus_segments, args)
+  run_strokes("torus", surfaces.torus_strokes, args)
 }
 
 // A surface built-in named name, whose wireframe
@@ -322,6 +323,38 @@ fn run_surface(
   segments: fn(Int, Int, Int, Int, Int) -> List(surfaces.Segment),
   args: List(Value),
 ) -> Result(Value, EvalError) {
+  with_surface_args(name, args, fn(cx, cy, size, spin, tilt, start, end) {
+    timed_paths(segments(cx, cy, size, spin, tilt), start, end)
+  })
+}
+
+// A surface built-in named name, whose wireframe strokes
+// strokes(cx, cy, size, spin, tilt) computes.
+fn stroked(
+  name: String,
+  strokes: fn(Int, Int, Int, Int, Int) -> List(surfaces.Stroke),
+) -> #(String, Value) {
+  builtin(name, 6, fn(args) { run_strokes(name, strokes, args) })
+}
+
+// Check a stroked surface built-in's arguments and draw its wireframe.
+fn run_strokes(
+  name: String,
+  strokes: fn(Int, Int, Int, Int, Int) -> List(surfaces.Stroke),
+  args: List(Value),
+) -> Result(Value, EvalError) {
+  with_surface_args(name, args, fn(cx, cy, size, spin, tilt, start, end) {
+    timed_strokes(strokes(cx, cy, size, spin, tilt), start, end)
+  })
+}
+
+// Call draw with a surface built-in's arguments (center x and y, size, spin,
+// tilt, start, end), or report that they are the wrong types.
+fn with_surface_args(
+  name: String,
+  args: List(Value),
+  draw: fn(Int, Int, Int, Int, Int, Int, Int) -> Value,
+) -> Result(Value, EvalError) {
   case args {
     [
       VData("Point", [VInt(cx), VInt(cy)]),
@@ -330,13 +363,62 @@ fn run_surface(
       VInt(tilt),
       VInt(start),
       VInt(end),
-    ] -> Ok(timed_paths(segments(cx, cy, size, spin, tilt), start, end))
+    ] -> Ok(draw(cx, cy, size, spin, tilt, start, end))
     _ ->
       expects(
         name,
         "a Point and five ints: center, size, spin, tilt, start, end",
       )
   }
+}
+
+// One Path(Polyline(...)) per stroke, in order. The strokes draw one after
+// another across the start..end window, each taking a share of it in proportion
+// to its length, so the pen moves at a steady speed. Path times are whole tenths
+// of a second, so the boundaries are rounded down; a stroke that would round to
+// no time at all is given one tenth (overlapping the next one's start), so no
+// stroke pops in complete. Every point is a step of work, so the whole list is
+// charged up front.
+fn timed_strokes(
+  strokes: List(surfaces.Stroke),
+  start: Int,
+  end: Int,
+) -> Value {
+  limits.charge(
+    list.fold(strokes, 0, fn(n, stroke) { n + list.length(stroke.points) }),
+  )
+  let total = list.fold(strokes, 0.0, fn(t, stroke) { t +. stroke.length })
+  let span = end - start
+  // The time at which the strokes before this one, drawn length before, finish.
+  // The last stroke finishes at exactly end, whatever the float rounding.
+  let time = fn(before) {
+    case total >. 0.0, before >=. total {
+      False, _ -> start
+      True, True -> end
+      True, False ->
+        start + float.truncate(int.to_float(span) *. before /. total)
+    }
+  }
+  let point = fn(p: surfaces.Point2) { VData("Point", [VInt(p.0), VInt(p.1)]) }
+  let #(_, paths) =
+    list.map_fold(strokes, 0.0, fn(before, stroke) {
+      let after = before +. stroke.length
+      let #(from, to) = case time(before), time(after) {
+        from, to if span > 0 && to <= from && from < end -> #(from, from + 1)
+        from, to if span > 0 && to <= from -> #(end - 1, end)
+        from, to -> #(from, to)
+      }
+      #(
+        after,
+        VData("Path", [
+          VData("Polyline", [VList(list.map(stroke.points, point))]),
+          VInt(from),
+          VInt(to),
+          VInt(2),
+        ]),
+      )
+    })
+  VList(paths)
 }
 
 // The list of Paths, one per segment and in order, with the start..end window
