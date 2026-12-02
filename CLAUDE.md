@@ -43,8 +43,8 @@ straight down.
   (so timing doesn't shift as spin, tilt or the camera turn it), and at least one tick so
   nothing pops in. The pentomino still goes through `run_surface` and `timed_paths` (one
   `Path(Line)` per edge). Both share `with_surface_args`, which checks the arguments.
-- `src/figures.gleam` holds six modeled figures (babel, liberty, tesseract, dna, penrose,
-  moai) with the same six arguments as the surfaces, registered with `stroked` in
+- `src/figures.gleam` holds eight modeled figures (babel, liberty, tesseract, dna, penrose,
+  moai, campanile, grizzly) with the same six arguments as the surfaces, registered with `stroked` in
   `surface_builtins()`. They are built from a primitive kit of model-space strips:
   `ellipsoid`/`ovoid`, `limb` (tapered cylinder between two points), `block`/`cuboid`/`box`,
   `ring` and `path`. Most go through `surfaces.place_strips`; tesseract and penrose use
@@ -63,6 +63,24 @@ straight down.
 Last updated 2026-12-01.
 
 Working and verified:
+- Campanile and grizzly figures (extension.txt not updated by Claude; the user is doing it):
+  - campanile (Sather Tower): 29 strokes, 358 steps. Base, shaft, four clock faces, clock
+    band, ledge, belfry with two arched windows per side, cornice, pyramid spire, lantern,
+    drawn base up. Its blocks use `solid` (2 strokes each). With 6-stroke boxes the thin
+    slabs' short uprights each got the one-tick minimum and several started in the same
+    tick: a 5.9x burst in the browser.
+  - grizzly: 68 strokes, 1,253 steps. Faces -x, so spin 0 is its profile. Second attempt:
+    the first (thin limbs, stick snout, small hump) read as a generic quadruped in
+    profile. Legs need 4 side lines; `limb`'s 2 lines overlap when seen from the side.
+  - Draw-in, measured as lit-pixel rate per ms over three replays each (Replay button;
+    switching drawings and replaying at once skews the numbers): campanile 2.4x the
+    median rate, grizzly 2.7x, no frame over 3x, no long frames.
+  - Recognizability: the campanile reads as Sather Tower from every side (spin 0 and 90
+    match, since it's four-way symmetric). The grizzly reads as a bear in profile and at
+    3/4 (stylized; the leg-top rings show through the body). Drag and double-click
+    reset work on both.
+  - Every earlier example (surfaces, figures, Lines) is byte-identical at sliders
+    0/10/37/100. The grizzly example uses size 320 so it fits the canvas.
 - Modeled figures (babel, liberty, tesseract, dna, penrose, moai):
   - Paths and steps (example at slider 10): babel 71 paths, 476 steps; liberty 73, 646;
     tesseract 20, 73; dna 27, 253; penrose 19, 64; moai 60, 201. All 12 surfaces and
@@ -149,7 +167,8 @@ Still open:
 - Figures: the penrose draws only the edges visible from its default view, so from other
   angles it shows three open beam outlines, not full boxes. Liberty's crown spikes and
   torch handle are single lines. The tesseract's 3D spin is fixed at 0 (spin drives the
-  4D turn); tilt and the camera turn it in 3D. No gorilla.
+  4D turn); tilt and the camera turn it in 3D. No gorilla. The campanile has no
+  ornament (no pilasters, louvres or bells), and its belfry has two arches per side.
 - The gomboc is a visual stand-in, not a true mono-monostatic body. The pentomino is fixed to the F shape. extension.txt originally said "groombuk" and "pentominoe()"; these were read as Gömböc and pentomino.
 - There is no `detail` argument (grid density is fixed per surface), and no roll about the viewing axis.
 - Path times are still whole tenths, so a surface stroke's pen speed is quantized (see the smooth draw-in entry). The pentomino still uses one Line per edge, with 4 edges that appear instantly; it isn't reported as stuttering.
